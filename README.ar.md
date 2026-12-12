@@ -249,7 +249,7 @@ python -m pytest .sdd/python/tests -q             # test suite
 |---|---|
 | **البدء** | [الخطوات الأولى](.sdd/docs/getting-started.en.md) · [البدء السريع](.sdd/docs/quickstart.md) · [وصفات عملية](.sdd/docs/cookbook.md) · [المسرد](.sdd/docs/glossary.md) |
 | **الاستخدام** | [الأوامر](.sdd/docs/commands-reference.md) · [الوكلاء](.sdd/docs/agents-reference.md) · [الإعدادات](.sdd/docs/configuration-reference.md) · [حل المشكلات](.sdd/docs/troubleshooting.md) |
-| **اتخاذ القرار** | [التزامات الخدمة](.sdd/docs/SLA.md) · [الامتثال](.sdd/docs/COMPLIANCE.md) · [الحدود المعروفة](.sdd/docs/KNOWN-LIMITATIONS.md) · [التركيبات المعتمَدة](.sdd/docs/validated-combos.md) |
+| **اتخاذ القرار** | [لماذا SDD Pro (بالفرنسية)](.sdd/docs/WHY-SDD-PRO.md) · [التزامات الخدمة](.sdd/docs/SLA.md) · [الامتثال](.sdd/docs/COMPLIANCE.md) · [الحدود المعروفة](.sdd/docs/KNOWN-LIMITATIONS.md) · [التركيبات المعتمَدة](.sdd/docs/validated-combos.md) |
 | **الفهم** | [المعمارية](.sdd/docs/architecture.md) · [سير العمل](.sdd/docs/workflow.md) · [بوابات التسليم](.sdd/docs/delivery-gates.md) · [سجلات القرار](.sdd/docs/adrs/) |
 | **الهندسة العكسية** | [سير العمل العكسي](.sdd/docs/reverse-engineering-workflow.md) · [القواعد](.sdd/rules/reverse-engineering.md) |
 

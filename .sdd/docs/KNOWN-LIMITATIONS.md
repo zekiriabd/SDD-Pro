@@ -10,18 +10,19 @@
 
 ## 1. Limites de scope
 
-### 1.1 Mono-IDE Claude Code
+### 1.1 Claude Code, seul harness validé de bout en bout
 
-SDD_Pro est conçu pour **Claude Code uniquement** (Anthropic). Hooks,
-agents, sub-agent tool, skills, settings.json — tout exploite des APIs
-spécifiques au runtime Claude Code.
+Le pipeline complet (hooks, sous-agents, skills, `settings.json`) n'est validé que
+sous **Claude Code** (Anthropic). La couche neutre `.sdd/` génère aussi des façades
+pour **OpenAI Codex, Gemini CLI et Antigravity** (commandes et fichier mémoire),
+mais l'orchestration des sous-agents n'y est pas encore câblée
+(cf. `multi-llm-getting-started.md`). Les autres outils ne sont pas pris en charge.
 
-**Impact** : pas utilisable avec Cursor, Aider, Codex, Gemini CLI,
-Copilot CLI, Factory Droid, OpenCode.
+**Impact** : hors Claude Code, le pipeline multi-agent ne s'exécute pas encore de
+bout en bout.
 
 **Mitigation** : les artefacts (FEATs, US, plans, code généré, console.db)
-restent réutilisables si vous quittez SDD_Pro. Une roadmap v8 multi-IDE
-est envisageable mais non engagée.
+restent réutilisables quel que soit l'outil.
 
 ### 1.2 Langages supportés limités
 
@@ -262,7 +263,7 @@ Si vous découvrez une limite non documentée ici :
 
 ## 9. Liens
 
-- `@.sdd/docs/WHY-SDD-PRO.md` — positionnement vs concurrents
+- `@.sdd/docs/WHY-SDD-PRO.md` — argumentaire CTO / DSI
 - `@.sdd/docs/COMPLIANCE.md` — sécurité / RGPD / audit trail
 - `@.sdd/docs/SLA.md` — engagement support
 - `@.sdd/docs/validated-combos.md §6` — risques par combo

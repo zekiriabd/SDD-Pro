@@ -247,7 +247,7 @@ respecter. Un test échoue si ce code disparaît.
 |---|---|
 | **Démarrer** | [Premiers pas](.sdd/docs/getting-started.md) · [Quickstart](.sdd/docs/quickstart.md) · [Cookbook](.sdd/docs/cookbook.md) · [Glossaire](.sdd/docs/glossary.md) |
 | **Utiliser** | [Commandes](.sdd/docs/commands-reference.md) · [Agents](.sdd/docs/agents-reference.md) · [Configuration](.sdd/docs/configuration-reference.md) · [Dépannage](.sdd/docs/troubleshooting.md) |
-| **Décider** | [Engagements de service](.sdd/docs/SLA.md) · [Conformité](.sdd/docs/COMPLIANCE.md) · [Limites connues](.sdd/docs/KNOWN-LIMITATIONS.md) · [Combinaisons validées](.sdd/docs/validated-combos.md) |
+| **Décider** | [Pourquoi SDD Pro](.sdd/docs/WHY-SDD-PRO.md) · [Engagements de service](.sdd/docs/SLA.md) · [Conformité](.sdd/docs/COMPLIANCE.md) · [Limites connues](.sdd/docs/KNOWN-LIMITATIONS.md) · [Combinaisons validées](.sdd/docs/validated-combos.md) |
 | **Comprendre** | [Architecture](.sdd/docs/architecture.md) · [Workflow](.sdd/docs/workflow.md) · [Gates de livraison](.sdd/docs/delivery-gates.md) · [ADR](.sdd/docs/adrs/) |
 | **Le reverse** | [Workflow reverse](.sdd/docs/reverse-engineering-workflow.md) · [Règles](.sdd/rules/reverse-engineering.md) |
 
