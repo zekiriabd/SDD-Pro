@@ -245,7 +245,7 @@ enforces it. A test fails if that code disappears.
 |---|---|
 | **Get started** | [Getting started](.sdd/docs/getting-started.en.md) · [Quickstart](.sdd/docs/quickstart.md) · [Cookbook](.sdd/docs/cookbook.md) · [Glossary](.sdd/docs/glossary.md) |
 | **Use it** | [Commands](.sdd/docs/commands-reference.md) · [Agents](.sdd/docs/agents-reference.md) · [Configuration](.sdd/docs/configuration-reference.md) · [Troubleshooting](.sdd/docs/troubleshooting.md) |
-| **Decide** | [Service commitments](.sdd/docs/SLA.md) · [Compliance](.sdd/docs/COMPLIANCE.md) · [Known limitations](.sdd/docs/KNOWN-LIMITATIONS.md) · [Validated combinations](.sdd/docs/validated-combos.md) |
+| **Decide** | [Why SDD Pro (FR)](.sdd/docs/WHY-SDD-PRO.md) · [Service commitments](.sdd/docs/SLA.md) · [Compliance](.sdd/docs/COMPLIANCE.md) · [Known limitations](.sdd/docs/KNOWN-LIMITATIONS.md) · [Validated combinations](.sdd/docs/validated-combos.md) |
 | **Understand** | [Architecture](.sdd/docs/architecture.md) · [Workflow](.sdd/docs/workflow.md) · [Delivery gates](.sdd/docs/delivery-gates.md) · [ADRs](.sdd/docs/adrs/) |
 | **Reverse engineering** | [Reverse workflow](.sdd/docs/reverse-engineering-workflow.md) · [Rules](.sdd/rules/reverse-engineering.md) |
 

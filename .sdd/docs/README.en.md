@@ -91,7 +91,7 @@ Pick your path below.
 
 | Doc | Purpose |
 |---|---|
-| [WHY-SDD-PRO.md](WHY-SDD-PRO.md) | Business case and market comparison |
+| [WHY-SDD-PRO.md](WHY-SDD-PRO.md) | Business case for CTOs / CIOs |
 | [SLA.md](SLA.md) | Service commitments (13 combos) |
 | [COMPLIANCE.md](COMPLIANCE.md) | Compliance and data handling |
 | [poc-roi-methodology.md](poc-roi-methodology.md) | How to validate a new stack |
