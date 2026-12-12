@@ -71,11 +71,11 @@ de migration vers LTS).
 
 **Secrets / config en clair (Pattern B)** : `stack.md` est la SSoT
 unique pour les valeurs sensibles (DB_PASSWORD, AUTH_JWT_SECRET,
-AZ_TENANTID, ports, etc.). ⚠️ Le fichier est **VERSIONNÉ** depuis
-2026-08-30 (`.gitignore` : `!workspace/stack/stack.md`) — n'y écrire
-que des placeholders `${VAR}` ou des valeurs non sensibles, tout secret
-réel y devient public au premier push (cf. amendement 2026-08-31 de
-l'ADR ci-dessous). `arch`
+AZ_TENANTID, ports, etc.). ⚠️ Le fichier n'est **PAS versionné**
+(décision Tech Lead 2026-11-14 : `.gitignore` l'exclut avec tout
+`workspace/` ; il remplace la décision 2026-08-30 de l'ADR ci-dessous) —
+il reste local au poste. Préférer malgré tout des placeholders `${VAR}`
+pour les secrets. `arch`
 propage les valeurs en clair dans les configs natives
 (`appsettings.json`, `application.yml`, etc.) lors du scaffolding.
 Le code applicatif lit les configs natives via `IConfiguration` /
