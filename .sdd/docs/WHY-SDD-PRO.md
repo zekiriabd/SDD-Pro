@@ -1,269 +1,236 @@
-# Pourquoi SDD_Pro ? — Argumentaire CTO / DSI
+# Pourquoi SDD Pro ? — Argumentaire CTO / DSI
 
-> Document commercial v7.0.3-dev (2026-07-26). Présente la valeur de SDD_Pro
-> pour les équipes tech (CTO / DSI / Tech Lead).
-> Objectif : aider un Tech Lead, CTO ou DSI à arbitrer entre frameworks pour
-> son organisation. Base GA : v7.0.0 (2026-06-07).
-
----
-
-## 1. Le problème que SDD_Pro résout
-
-**Les frameworks LLM-agentiques existants partent du code et essaient de
-remonter vers la spec.** Résultat :
-
-- Specs implicites dans le prompt, non versionnées, non auditables.
-- Drift silencieux entre l'intention métier et le code produit.
-- Aucune garantie de couverture des Acceptance Criteria.
-- Aucune traçabilité quand le LLM "improvise" hors scope.
-
-**SDD_Pro impose la trajectoire inverse** : FEAT (spec métier) → US (découpe)
-→ Code (matérialisation gated). Chaque étape produit un artefact versionné,
-chaque gate est déterministe (Python, 0 token LLM), chaque écart est tracé
-par une classe d'erreur dans une taxonomie de **193 classes** `[CLASS]`.
+> Document de présentation, version v7.1.2-dev. Il s'adresse aux Tech Leads, CTO et
+> DSI qui doivent décider comment industrialiser le développement assisté par IA
+> dans leur organisation. Tous les chiffres cités se recomptent dans le dépôt.
 
 ---
 
-## 2. 6 axes où SDD_Pro est objectivement supérieur
+## 1. Le problème que SDD Pro résout
 
-### 2.1 Gates déterministes (80 scripts Python, 0 token)
+Un assistant de code part du code et essaie de remonter vers l'intention. Sur un
+projet d'entreprise, cela produit des effets bien connus :
 
-| Gate | SDD_Pro | Cursor | Aider | Devin | BMAD | Superpowers | AgentOS |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| Readiness gate FEAT | ✅ `feat-validate` | ❌ | ❌ | ❌ | ⚠️ manuel | ❌ | ⚠️ manuel |
-| API Gate back↔front in-memory | ✅ bloquant | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Coverage seuil bloquant | ✅ `CoverageMin` | ❌ | ❌ | ❌ | ❌ | ⚠️ TDD seul | ❌ |
-| Acceptance Gate (test/lint/build/E2E) | ✅ post-qa hook | ❌ | ❌ | ❌ | ❌ | ⚠️ TDD | ❌ |
-| Cost cap par run + par US | ✅ `MaxCostPerRun` | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Force-cumul anti-bypass | ✅ hook bloquant | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Plan-then-review opt-in | ✅ gate manuel | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+- la spécification reste implicite, dans un prompt ni versionné ni auditable ;
+- l'écart entre l'intention métier et le code livré grandit sans que personne ne le voie ;
+- rien ne garantit que chaque critère d'acceptation est couvert ;
+- quand l'IA sort de son périmètre, il n'en reste aucune trace.
 
-**Conséquence** : SDD_Pro est le **seul framework à pouvoir refuser de
-livrer** quand la qualité n'est pas atteinte. Les autres livrent toujours
-(quitte à livrer un mauvais code).
-
-### 2.2 Stack-awareness (30 catalogues machine-readable)
-
-Chaque stack a un fichier `{stack-id}.libs.json` qui déclare :
-- Versions LTS pinnées (anti-STS, anti-prerelease, anti-CVE)
-- Libs core (installées par `arch`) + libs on-demand (triggered par capability)
-- Plugins build system + manifest
-
-Aucun concurrent ne fournit ça. BMAD a des "expansion packs" mais ce sont des
-agents personas, pas des catalogues machine.
-
-**Conséquence** : un projet généré par SDD_Pro **ne compile pas avec une lib
-fantaisie trouvée sur Stack Overflow par le LLM**. Le hook
-`preflight_stack_combo` refuse les combos non listés.
-
-### 2.3 Taxonomie d'erreurs structurée (193 classes `[CLASS]`)
-
-Chaque erreur du pipeline porte un préfixe canonique
-(`[BUILD_CORRECTIBLE]`, `[QA_COVERAGE_GAP]`, `[SEC_SQL_INJECTION]`,
-`[FILE_OWNERSHIP_NESTED]`, etc.) permettant :
-
-- Décision mécanique de `build_loop` (itérer vs fail-fast).
-- Dashboard automatique par cause-racine.
-- Post-mortem comparable cross-projet.
-- Parité tooling sécurité CWE-level (Snyk/Semgrep/CodeQL).
-
-Aucun concurrent n'a ce niveau de granularité. BMAD a des messages d'erreur
-en prose libre.
-
-### 2.4 SDLC complet (FEAT → US → arch → back → API gate → front → QA → review)
-
-| Phase | SDD_Pro | Cursor | Aider | Devin | BMAD | Superpowers | AgentOS |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| Discovery / Élicitation | ✅ `elicitor` (15 techniques) | ❌ | ❌ | ❌ | ✅ Mary BA | ⚠️ brainstorm | ⚠️ spec shape |
-| Découpage User Stories | ✅ `po` agent | ❌ | ❌ | ❌ | ✅ Sally PO | ❌ | ❌ |
-| Architecture + DB scaffolding | ✅ `arch` agent | ❌ | ❌ | ❌ | ✅ Winston Arch | ❌ | ❌ |
-| Code back/front parallèle isolé | ✅ ownership matrix | ❌ | ❌ | ❌ | ✅ Devon Dev | ⚠️ TDD | ❌ |
-| Tests + coverage + lint | ✅ `qa` agent | ⚠️ | ⚠️ | ⚠️ | ✅ Quinn QA | ✅ TDD | ❌ |
-| Code review cross-fichier | ✅ `code-reviewer` | ❌ | ❌ | ❌ | ⚠️ | ✅ inter-tasks | ❌ |
-| Security review OWASP | ✅ `security-reviewer` | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Spec compliance AC-by-AC | ✅ `spec-compliance-reviewer` | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Architecture review | ✅ `arch-reviewer` | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Adversarial review (**opt-out, actif par défaut**) | ✅ `adversarial-reviewer` | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-
-### 2.5 Auditabilité industrielle + visibilité IDE
-
-- **`console.db` SQLite** : chaque run trace tokens, cost, gates, verdicts.
-- **Statusline IDE** : phase courante + coût cumulé + tokens visibles en temps réel
-  dans la barre de statut (VSCode, JetBrains, web). Format : `SDD F2:ARCH 💰$3.2 🔢18K`.
-  Fail-open, compatible tout harness.
-- **15 ADRs versionnés** documentent les décisions structurantes.
-- **31 invariants load-bearing déclarés** (14 forward + 17 reverse), chacun pointant
-  vers son *enforcer* sur disque — un test échoue si l'enforcer disparaît.
-- **`run_id` par exécution** : reproductibilité cross-machine.
-- **Hooks `SubagentStop`** : audit-loggué chaque sortie d'agent.
-- **`workspace/.sys/.audit/`** : trail forensique des bypass.
-
-Aucun concurrent ne fournit cette piste d'audit ni cette visibilité IDE en temps réel.
-
-### 2.6 Reverse engineering natif — le seul framework qui remonte l'existant
-
-Tous les concurrents partent d'une page blanche. SDD_Pro sait aussi partir de ce
-que vous avez déjà, et c'est souvent là que se trouve le budget réel d'une DSI :
-
-| Capacité | SDD_Pro | Cursor | Aider | Devin | BMAD | Superpowers | AgentOS |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| Base de données → spécifications (procédures, fonctions, vues, triggers, jobs) | ✅ **natif** | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Code legacy → FEATs (escalier analyse → US → FEAT) | ✅ **natif** | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Garantie de lecture seule sur la base (`readonly_guard`) | ✅ | — | — | — | — | — | — |
-| Traçabilité `fichier:ligne` résolue sur disque | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Gate de confiance bloquant avant réutilisation | ✅ REVERSE-GATE | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-
-**Argument DSI.** Une base de production porte quinze ans de règles métier que
-plus personne ne sait énoncer. SDD_Pro les rend sous forme de spécifications
-lisibles par un PO, **sans jamais écrire dans la base** : seuls des `SELECT` de
-catalogue sont émis, l'interdit est porté par la classe bloquante
-`[DB_STRUCTURE_CHANGE_FORBIDDEN]` et l'invariant `reverse-db-readonly`, et le mot
-de passe n'est ni loggué ni persisté.
-
-**Argument économique.** Un routeur déterministe classe chaque objet SQL avant
-tout appel LLM : les objets réellement simples (CRUD sans branche ni appel)
-produisent leur User Story **mécaniquement, à coût nul** — 70 à 80 % d'un
-patrimoine typique. Le budget LLM va uniquement là où il y a de la logique.
-
-**Argument de rigueur.** Depuis 2026-08-26, une Phase 0 obligatoire
-(`/sdd-db-context`) construit une compréhension globale versionnée de la base
-avant tout découpage, sépare **structurellement** les faits (qui peuvent devenir
-des critères d'acceptation) des hypothèses de l'architecte (qui ne le peuvent
-jamais), et ordonne l'analyse **par vagues** — tout objet appelé est analysé
-avant son appelant. Détail : `@.sdd/docs/reverse-engineering-workflow.md`.
-
-> ⚠️ **Réserve annoncée** : Phase 0 et ordonnancement par vagues sont validés hors
-> ligne (corpus synthétiques). Les seuils seront recalibrés après le premier run
-> contre une base de production réelle. SQL Server et PostgreSQL sont live-validés ;
-> Oracle et MySQL/MariaDB restent scaffold-validés.
+**SDD Pro impose la trajectoire inverse** : FEAT (besoin métier) → User Stories →
+plans → code, chaque étape produisant un artefact versionné et chaque passage étant
+contrôlé par un script déterministe (Python, 0 token LLM). Tout écart est qualifié
+par une classe d'erreur, dans une taxonomie de **204 classes** `[CLASS]`.
 
 ---
 
-## 3. Comparaison face-à-face détaillée
+## 2. Six atouts de SDD Pro
 
-| Critère | SDD_Pro v7.0.0 | Superpowers | BMAD-METHOD | AgentOS | Cursor | Aider | Devin |
-|---|---|---|---|---|---|---|---|
-| ⭐ GitHub | (nouveau) | 93k-150k | 48k | < 5k | (closed) | 25k | (closed) |
-| Méthodologie | FEAT-driven SDLC complet | TDD RED-GREEN-REFACTOR | Personas SDLC | Standards injection | Pair programming | Pair programming | Autonomous |
-| Agents | **29** (13 forward dont 5 reviewers + 16 reverse) | 13 skills composables | 6 personas nommés | N/A | 1 (LLM) | 1 (LLM) | 1 (LLM) |
-| Multi-harness | ✅ **Claude Code + Codex + Gemini CLI + Antigravity** | ✅ 7 harnesses | ✅ any LLM IDE | ✅ 4 IDEs | ✅ Cursor | ✅ CLI | ✅ web |
-| Stacks pré-validés | **36 (28 🟢 + 8 🟡)** | N/A | Via expansion packs | N/A | N/A | N/A | N/A |
-| Gates déterministes Python | **80 scripts + 20 hooks** | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Taxonomie d'erreurs | **193 classes** | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Statusline IDE (phase + coût + tokens) | ✅ hook natif | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Plugin marketplace (discovery IDE natif) | ✅ `plugin.json` | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Idempotence + resume | ✅ `--resume` | ❌ | ⚠️ partiel | ❌ | ❌ | ❌ | ❌ |
-| Cost cap | ✅ par run + par US | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ partiel |
-| Audit trail SQLite | ✅ `console.db` | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ logs |
-| Compliance ready | ✅ `COMPLIANCE.md` | ❌ | ❌ | ❌ | ⚠️ entreprise SaaS | ❌ | ⚠️ SaaS |
-| Self-hosted | ✅ (workspace local) | ✅ | ✅ | ✅ | ❌ SaaS | ✅ | ❌ SaaS |
-| Licence | Apache 2.0 (LICENSE publié 2026-06-07) | MIT | MIT | MIT | Commercial | Apache 2.0 | Commercial |
-| Coût par FEAT | $15-30 (mesuré) | $5-15 (TDD only) | $20-40 (full SDLC) | $5-10 (planning seul) | $20/mois | $0.50-5/session | $500/run |
+### 2.1 Des gates déterministes qui peuvent refuser de livrer
+
+| Gate | Ce qu'elle garantit |
+|---|---|
+| **Readiness Gate** (`/feat-validate`) | Avant tout code : identifiants, stacks, maquettes et couverture des critères d'acceptation vérifiés. GO / NO-GO bloquant. |
+| **API Gate** | Le frontend ne démarre que lorsque le contrat d'API du backend est vérifié. |
+| **Seuil de couverture** (`CoverageMin`, 80 % par défaut) | Mesuré par script ; en dessous, verdict 🔴. |
+| **Acceptance Gate** | Tests, lint, build et E2E contrôlés après la QA. |
+| **Plafond de coût** (`MaxCostPerRun`, 50 $ par défaut) | Arrêt net de l'exécution au-delà du budget. |
+| **Anti-contournement** | Les tentatives de forçage (variables d'environnement, cumul de dérogations) sont bloquées et journalisées. |
+| **Gate de livraison** | `[DONE]` impossible sans preuves de readiness, build, tests, couverture et conformité, signées HMAC et rejouées si les sources ont changé. |
+
+**Conséquence** : SDD Pro sait **refuser de livrer** quand la qualité n'est pas
+atteinte, et il le dit avec une cause précise.
+
+**88 scripts déterministes** et **24 hooks** portent ces contrôles. Ils ne
+dépendent pas du jugement d'un LLM et ne consomment aucun token.
+
+### 2.2 Des stacks maîtrisées (50 catalogues lisibles par machine)
+
+Chaque stack dispose d'un fichier `{stack-id}.libs.json` qui déclare :
+
+- des versions LTS figées (ni pré-version, ni version à support court, ni CVE connue) ;
+- les bibliothèques de base, installées par l'architecte, et celles qui ne sont
+  ajoutées qu'à la demande d'une capacité ;
+- les plugins de build et le manifeste.
+
+**Conséquence** : un projet généré par SDD Pro n'embarque pas une bibliothèque
+choisie au hasard par le LLM. Le catalogue compte **56 fiches de stack** (28 🟢
+validées, 28 🟡 expérimentales) et **13 combinaisons** sous engagement de service ;
+hors de ces combinaisons, le hook `preflight_stack_combo` prévient, et toute
+dérogation est tracée.
+
+### 2.3 Une taxonomie d'erreurs structurée (204 classes `[CLASS]`)
+
+Chaque erreur du pipeline porte un préfixe canonique (`[BUILD_CORRECTIBLE]`,
+`[QA_COVERAGE_GAP]`, `[SEC_SQL_INJECTION]`, `[FILE_OWNERSHIP_NESTED]`…). Cela permet :
+
+- une décision mécanique dans la boucle de build (itérer ou s'arrêter net) ;
+- des tableaux de bord par cause racine ;
+- des post-mortems comparables d'un projet à l'autre ;
+- un rapprochement direct avec les référentiels de sécurité (OWASP, CWE).
+
+### 2.4 Un cycle de développement complet, rôle par rôle
+
+| Phase | Porteur dans SDD Pro |
+|---|---|
+| Découverte, élicitation | agent `elicitor` (15 techniques d'élicitation) |
+| Découpage en User Stories | agent `po` |
+| Architecture, constitution, scaffolding base de données | agents `arch` et `constitutioner` |
+| Code backend et frontend, périmètres isolés | agents `dev-backend` et `dev-frontend`, matrice de propriété des fichiers |
+| Tests, couverture, lint | agent `qa` |
+| Conformité à la spécification, critère par critère | `spec-compliance-reviewer` (revue de premier temps) |
+| Revue de code, de sécurité (OWASP) et d'architecture | `code-reviewer`, `security-reviewer`, `arch-reviewer` (second temps) |
+| Contre-revue adversariale, **active par défaut** | `adversarial-reviewer` |
+| Documentation métier vulgarisée | `specbook-writer` |
+
+### 2.5 Une auditabilité industrielle, visible jusque dans l'IDE
+
+- **`console.db` (SQLite)** : chaque exécution trace tokens, coût, gates et verdicts.
+- **Barre d'état IDE** : phase courante, coût cumulé et tokens en temps réel
+  (format `SDD F2:ARCH 💰$3.2 🔢18K`).
+- **16 ADR versionnés** documentent les décisions structurantes.
+- **49 invariants déclarés** (22 livraison + 27 reverse), chacun relié au code qui le
+  fait respecter ; un test échoue si ce code disparaît.
+- **Un `run_id` par exécution**, pour la reproductibilité.
+- **`workspace/.sys/.audit/`** : piste d'audit des dérogations et des blocages.
+
+### 2.6 Le reverse engineering : partir de l'existant
+
+SDD Pro sait aussi partir de ce que l'organisation possède déjà, et c'est souvent là
+que se trouve le budget réel d'une DSI.
+
+| Capacité | Ce que fait SDD Pro |
+|---|---|
+| Base de données → spécifications | Procédures, fonctions, vues, triggers et packages deviennent chacun une User Story ; tables, contraintes, jobs et séquences sont introspectés. |
+| Code legacy → FEATs | Escalier analyse technique → User Stories → FEAT, avec analyse de l'écart de paradigme et scénarios de parité. |
+| Lecture seule garantie | Seules des requêtes de catalogue sont émises (`readonly_guard`). |
+| Traçabilité `fichier:ligne` | Chaque élément pointe vers sa preuve, vérifiée sur disque. |
+| Gate de confiance | La REVERSE-GATE bloque toute FEAT de confiance insuffisante avant réutilisation. |
+
+**Argument DSI.** Une base de production porte des années de règles métier que plus
+personne ne sait énoncer. SDD Pro les restitue sous forme de spécifications lisibles
+par un PO, **sans jamais écrire dans la base** : l'interdit est porté par la classe
+bloquante `[DB_STRUCTURE_CHANGE_FORBIDDEN]` et l'invariant `reverse-db-readonly`, et
+le mot de passe n'est ni journalisé ni persisté.
+
+**Argument économique.** Un routeur déterministe classe chaque objet SQL avant tout
+appel LLM : les objets réellement simples (CRUD sans branche ni appel) produisent
+leur User Story **mécaniquement, à coût nul**, soit 70 à 80 % d'un patrimoine
+typique. Le budget LLM va uniquement là où il y a de la logique métier.
+
+**Argument de rigueur.** Une phase 0 obligatoire (`/sdd-db-context`) construit une
+compréhension globale et versionnée de la base avant tout découpage. Elle sépare
+**structurellement** les faits, qui peuvent devenir des critères d'acceptation, des
+hypothèses de l'architecte, qui ne le peuvent jamais. L'analyse est ensuite ordonnée
+**par vagues** : tout objet appelé est analysé avant son appelant.
+Détail : `@.sdd/docs/reverse-engineering-workflow.md`.
+
+> ⚠️ **Réserve annoncée** : la phase 0 et l'ordonnancement par vagues sont validés
+> hors ligne, sur corpus synthétiques ; les seuils seront recalibrés après le premier
+> run contre une base de production réelle. SQL Server et PostgreSQL sont validés en
+> conditions réelles ; Oracle et MySQL/MariaDB sont validés sur scaffold.
 
 ---
 
-## 4. Quand choisir SDD_Pro vs concurrents
+## 3. SDD Pro en un coup d'œil
 
-### Choisir SDD_Pro si :
-- ✅ Vous générez des projets **complets** (back + front + DB + tests), pas du
-  code spot.
-- ✅ Vous voulez une **traçabilité auditable** (compliance, post-mortem,
-  reproductibilité).
-- ✅ Vous travaillez sur **.NET / Node / Python / Kotlin** (les 4 backends
-  supportés).
-- ✅ Vous utilisez **Claude Code, Codex, Gemini CLI ou Antigravity** — le pipeline
-  est identique sur chaque harness (multi-harness natif depuis v7.0.2).
-- ✅ Vous valorisez **les gates bloquants** plus que la vitesse brute.
-- ✅ Vous générez sur des stacks **pré-validés** (combos C1/C2 + 11 runtime).
-- ✅ Vous voulez **voir la phase et le coût en temps réel** dans la barre de statut
-  IDE sans quitter votre éditeur.
-
-### Choisir Superpowers si :
-- ⚠️ Vous voulez du **TDD strict** RED-GREEN-REFACTOR sans pipeline FEAT/US.
-- ⚠️ Vous n'avez **pas besoin de SDLC complet** — juste de l'aide au code.
-- ⚠️ Votre équipe préfère les **skills composables** plutôt que les commandes orchestratrices.
-
-### Choisir BMAD si :
-- ⚠️ Vous voulez des **personas humanisées** pour la démo CEO (Mary la BA,
-  Winston l'architecte).
-- ⚠️ Vous travaillez sur un **domaine non-tech** (BMAD a des expansion packs
-  creative-writing, healthcare).
-- ⚠️ Vous **n'avez pas besoin de gates déterministes** (BMAD est 100% LLM-driven).
-
-### Choisir Cursor / Aider si :
-- ⚠️ Vous voulez du **pair-programming**, pas du pipeline.
-- ⚠️ Votre **équipe est petite** et l'audit n'est pas un sujet.
-
-### Choisir Devin si :
-- ⚠️ Vous avez un **budget illimité** ($500/run accepté).
-- ⚠️ Vous voulez un **agent autonome** sans superviser le détail.
+| Critère | SDD Pro |
+|---|---|
+| Méthode | Cycle complet piloté par la spécification : FEAT → US → plans → code → revue → livraison |
+| Agents | **29** : 13 pour la livraison (dont 5 relecteurs) et 16 pour le reverse engineering |
+| Harness | Claude Code (référence, pipeline complet validé) ; façades générées pour OpenAI Codex, Gemini CLI et Antigravity (orchestration des sous-agents en cours) |
+| Providers de modèles | 4 décrits : Anthropic, OpenAI, Google, Moonshot |
+| Stacks | **56 fiches** (28 🟢 + 28 🟡), 13 combinaisons sous engagement |
+| Contrôles déterministes | **88 scripts + 24 hooks** |
+| Taxonomie d'erreurs | **204 classes** |
+| Tests du framework | **3 856** tests automatisés |
+| Reprise | `--resume` repart de l'état réel du projet |
+| Plafond de coût | par exécution et pour la boucle de build |
+| Piste d'audit | `console.db` (SQLite) + `workspace/.sys/.audit/` |
+| Conformité | `COMPLIANCE.md` (RGPD, résidence des données, sécurité) |
+| Hébergement | Local : le workspace reste sur vos postes |
+| Licence | Apache 2.0 |
+| Coût observé par FEAT | 15 à 30 $ selon la taille (mesures internes) |
 
 ---
 
-## 5. Réponse aux objections courantes
+## 4. Quand choisir SDD Pro
 
-### O1 — "Pourquoi pas juste Cursor + un bon CLAUDE.md ?"
-CLAUDE.md ne **bloque rien**. Le LLM peut l'ignorer silencieusement. SDD_Pro
-ajoute des hooks Python qui interrompent l'exécution si le LLM dérive
-(ownership, libs non listées, cost cap, etc.). Différence essentielle :
-**discipline conseillée vs discipline forcée**.
+### SDD Pro est fait pour vous si :
 
-### O2 — "BMAD a 48k stars, c'est plus sûr."
-Adoption ≠ qualité technique. BMAD est un **excellent framework persona-driven**,
-mais aucune gate déterministe. Pour un POC créatif ou une démo, BMAD est plus
-séduisant. Pour un projet industriel auditable, SDD_Pro est plus rigoureux.
+- ✅ vous livrez des fonctionnalités **complètes** (backend, frontend, base de
+  données, tests), et pas seulement des extraits de code ;
+- ✅ vous avez besoin d'une **traçabilité auditable** (conformité, post-mortem,
+  reproductibilité) ;
+- ✅ vous travaillez avec **.NET, Kotlin/Java, Node ou Python** côté backend, et
+  React, Vue, Angular ou Blazor côté frontend ;
+- ✅ vous préférez des **gates qui bloquent** à une vitesse brute sans garde-fou ;
+- ✅ vous voulez **suivre la phase et le coût en temps réel** sans quitter l'IDE ;
+- ✅ vous avez un **patrimoine existant** (base de données, application legacy) à
+  remettre sous spécification.
 
-### O3 — "Un seul IDE, c'est un risque de vendor lock-in."
-**Plus d'actualité depuis v7.0.2.** La couche source `.sdd/` est compilée en
-façades par harness : le même pipeline tourne sous **Claude Code, OpenAI Codex,
-Gemini CLI et Antigravity**, et 4 providers LLM sont déclarés
-(`.sdd/providers/`). Reste vrai : le socle de valeur (80 scripts Python,
-30 catalogues de stacks, taxonomie `[CLASS]`, 31 invariants) est du Python et du
-Markdown — **portable, lisible, sans runtime propriétaire**. Ce qui dépend du
-harness, ce sont les façades de commandes, pas la logique.
+### SDD Pro n'est pas le meilleur choix si :
 
-### O4 — "On peut tout faire avec un bon prompt."
-Empiriquement faux. Le post-mortem CMS-Back 2026-05-11 (cf.
-`library-and-stack.md §B.7`) documente 5 bugs runtime que **seul un framework
-avec règles disque** peut prévenir (CORS, null-strict templates,
-coerce DOM number, etc.). Un prompt ne survit pas au prochain run.
-
-### O5 — "Quel est le ROI mesuré ?"
-PoC interne CMS-Back (FEAT 1 sur combo C2 kotlin+react) : **~3h de prompt
-→ 2 US livrées vs ~2 jours en manuel**, soit **~5×-8× plus rapide**.
-Coût observé : **$22 USD** par FEAT 2 US (combo C2, 2026-05-13).
-Variance ROI à mesurer sur 3 runs supplémentaires (roadmap v7.1).
+- vous cherchez un assistant de **pair-programming** ponctuel, sans pipeline ni
+  spécification ;
+- votre code cible est dans un langage pas encore couvert (Go, Rust, PHP, Ruby :
+  prévus dans la feuille de route) ;
+- votre priorité est l'exploration créative libre plutôt que la discipline de
+  livraison : SDD Pro assume ce choix de rigueur.
 
 ---
 
-## 6. Cible commerciale
+## 5. Réponses aux objections courantes
 
-**SDD_Pro v7.0.0 GA** est destiné en priorité à :
+### O1 — « Un bon fichier d'instructions pour l'IA ne suffit-il pas ? »
+Un fichier d'instructions ne **bloque rien** : le LLM peut l'ignorer sans bruit.
+SDD Pro ajoute des hooks qui interrompent l'exécution dès que le LLM dérive
+(propriété des fichiers, bibliothèques non cataloguées, plafond de coût…). C'est
+toute la différence entre une discipline **conseillée** et une discipline **imposée**.
 
-1. **Tech Leads .NET / Java / Node / Python** qui veulent générer des
-   features complètes auditables (pas du code spot).
-2. **Directeurs de projets / DSI** qui ont besoin d'une traçabilité
-   compliance-ready (cf. `COMPLIANCE.md`).
-3. **Équipes orientées qualité** (TDD, security review, OWASP) plutôt
-   que vitesse brute.
+### O2 — « Et la dépendance à un seul outil ? »
+La logique du pipeline vit dans une couche neutre (`.sdd/`), compilée en façades par
+harness : Claude Code est la référence, et des façades sont générées pour OpenAI
+Codex, Gemini CLI et Antigravity. Quatre providers de modèles sont décrits
+(`.sdd/providers/`). Surtout, le socle de valeur (88 scripts, 50 catalogues de stack,
+taxonomie `[CLASS]`, 49 invariants) est du Python et du Markdown : **portable,
+lisible, sans runtime propriétaire**.
 
-**Non destiné à** :
-- Hackers solo qui veulent du pair-programming spot → Cursor / Aider.
-- Démos commerciales avec personas humanisées → BMAD.
-- Code dans des langages non supportés (Go, Rust, PHP, Ruby → roadmap v8).
+### O3 — « On peut tout faire avec un bon prompt. »
+L'expérience montre le contraire : un post-mortem interne (cf.
+`library-and-stack.md §B.7`) documente 5 bugs d'exécution (CORS, templates stricts
+sur les valeurs nulles, conversion de type des champs numériques…) qu'**une règle
+écrite sur disque et vérifiée** prévient durablement. Un prompt ne survit pas au run
+suivant.
+
+### O4 — « Quel est le retour sur investissement mesuré ? »
+Lors d'un PoC interne (combo C2, Kotlin + React), environ **3 heures de pilotage ont
+livré 2 User Stories** estimées à **2 jours de travail manuel**, soit un gain de
+l'ordre de **5 à 8 fois**, pour un coût observé de **22 $**. La variance du ROI sera
+précisée par des mesures complémentaires (cf. `poc-roi-methodology.md`).
+
+---
+
+## 6. À qui s'adresse SDD Pro
+
+1. **Tech Leads .NET, Java/Kotlin, Node, Python** qui veulent produire des
+   fonctionnalités complètes et auditables.
+2. **Directeurs de projet et DSI** qui ont besoin d'une traçabilité prête pour la
+   conformité (cf. `COMPLIANCE.md`).
+3. **Équipes orientées qualité** (TDD, revue de sécurité, OWASP) qui placent la
+   fiabilité de la livraison avant la vitesse brute.
+4. **Organisations avec un patrimoine existant** à documenter ou à moderniser.
 
 ---
 
 ## 7. Liens
 
-- `@.sdd/docs/getting-started.md` — démarrage 30 min
-- `@.sdd/docs/validated-combos.md` — combos supportés SLA
-- `@.sdd/docs/COMPLIANCE.md` — RGPD, sécurité, audit trail
-- `@.sdd/docs/SLA.md` — engagement support par combo
-- `@.sdd/docs/KNOWN-LIMITATIONS.md` — ce que SDD_Pro ne fait PAS
-- `@.sdd/docs/poc-roi-methodology.md` — méthode de validation combo
+- `@.sdd/docs/getting-started.md` — démarrage en 30 minutes
+- `@.sdd/docs/validated-combos.md` — combinaisons sous engagement
+- `@.sdd/docs/COMPLIANCE.md` — RGPD, sécurité, piste d'audit
+- `@.sdd/docs/SLA.md` — engagements de service par combinaison
+- `@.sdd/docs/KNOWN-LIMITATIONS.md` — ce que SDD Pro ne fait pas
+- `@.sdd/docs/poc-roi-methodology.md` — méthode de validation d'une combinaison
 
 ---
 
-*Document maintenu à chaque release MAJOR. Source de vérité pour le
-positionnement vs concurrents. Référencé depuis README.md.*
+*Document maintenu à chaque version majeure. Référencé depuis README.md.*

@@ -90,7 +90,7 @@ Choisis ton parcours ci-dessous.
 
 | Doc | Objet |
 |---|---|
-| [WHY-SDD-PRO.md](WHY-SDD-PRO.md) | Argumentaire et comparatif marché |
+| [WHY-SDD-PRO.md](WHY-SDD-PRO.md) | Argumentaire CTO / DSI |
 | [SLA.md](SLA.md) | Engagements de service (13 combos) |
 | [COMPLIANCE.md](COMPLIANCE.md) | Conformité et traitement des données |
 | [poc-roi-methodology.md](poc-roi-methodology.md) | Comment valider un nouveau stack |
