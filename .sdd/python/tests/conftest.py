@@ -95,6 +95,18 @@ def _isolate_audit_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return audit
 
 
+@pytest.fixture(autouse=True)
+def _isolate_team_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ignore le `~/.sdd/config.team.yml` du poste (autouse, function scope).
+
+    Sans cette isolation, la configuration d'équipe du développeur fuit dans
+    les tests : un `MaxCostPerRun: 80.00` local faisait échouer les tests du
+    plafond de coût, calibrés sur le défaut de `config.base.yml` (50 $).
+    Un test qui veut une couche d'équipe pose son propre `SDD_TEAM_CONFIG`.
+    """
+    monkeypatch.setenv("SDD_TEAM_CONFIG", str(tmp_path / "_sdd_team" / "config.team.yml"))
+
+
 @pytest.fixture()
 def console_db_under_repo(monkeypatch: pytest.MonkeyPatch) -> None:
     """Opt-out : laisse `default_db_path()` suivre `$SDD_REPO_ROOT` / repo_root().
