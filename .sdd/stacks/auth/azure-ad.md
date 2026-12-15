@@ -93,9 +93,9 @@ lit `IConfiguration` / `application.yml` / `config/default.json` /
   config native. Lecture directe
   `AZ_*`/`DB_*`/`AUTH_*`/`SMTP_*` via `process.env`/`os.environ`/
   `Environment.GetEnvironmentVariable`/`@Value("${AZ_*}")` = `[SEC_ENV_VAR_FORBIDDEN]`
-- Secrets jamais commités : `workspace/` gitignored — ⚠️ SAUF
-  `workspace/stack/stack.md`, versionné depuis 2026-08-30 (placeholders
-  `${VAR}` uniquement) ; rotation prod
+- Secrets jamais commités : `workspace/` gitignored, `workspace/stack/stack.md`
+  compris (non versionné depuis 2026-11-14 ; placeholders `${VAR}`
+  recommandés) ; rotation prod
   via secret manager hors repo
 
 ### §2.bis — Propagation stack.md → config native (load-bearing)

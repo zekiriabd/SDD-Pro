@@ -255,6 +255,13 @@ Agent (parallèle): arch-reviewer  [si dans BATCH]
 
 Attendre la fin de TOUS les agents avant de continuer.
 
+**Stage C — contre-vérification sécurité** (`@.sdd/rules/auditor-orchestration.md §4.2.bis`) :
+si `security-scan` ≠ 🟢 et `AdversarialReviewMode` ≠ `off`, et que
+`delivery_gate.py security-blockers --feat-number {n}` rapporte
+`blocking_total > 0` → spawn `adversarial-reviewer` (prompt « Contre-vérification
+sécurité FEAT {n} — mode security-verify ») **avant** STEP 2.9 : ses réfutations
+prouvées ne comptent que si `record-security` s'exécute après lui.
+
 Sur skip (`ArchReviewMode in (manual, off)`) → `arch-reviewer` absent du BATCH,
 les findings `[ARCH_*]` ne seront pas présents dans l'agrégation.
 
@@ -264,13 +271,16 @@ jamais bloquant par design.
 
 ---
 
-## STEP 2.9 — Preuve spec-compliance (avant le verdict)
+## STEP 2.9 — Preuves spec-compliance + sécurité (avant le verdict)
 
 Le verdict final de `sdd_review.py` (STEP 3) consulte le gate de livraison :
-enregistrer d'abord la preuve spec (le script lit lui-même le rapport Stage A) :
+enregistrer d'abord les preuves (les scripts lisent eux-mêmes les rapports
+Stage A / Stage B ; `record-security` re-vérifie chaque finding grave contre
+`workspace/src`, et exige `SecurityMode: full`) :
 
 ```bash
 python .sdd/python/sdd_scripts/delivery_gate.py record-spec --feat-number {n} --report workspace/.sys/.validation/{n}-spec-compliance.json --run-id "$SDD_RUN_ID"
+python .sdd/python/sdd_scripts/delivery_gate.py record-security --feat-number {n} --report workspace/.sys/.validation/{n}-security-scan.json --run-id "$SDD_RUN_ID"
 ```
 
 ## STEP 3 — Exécuter l'orchestrateur Python (déterministe)
@@ -324,7 +334,7 @@ build et des tests réellement exécutés — y compris en `AuditorBatchMode:
 legacy-parallel` / `SDD_BYPASS_TWO_STAGE=1` (vitesse, pas dispense de preuve) :
 
 ```bash
-# record-spec : fait en STEP 2.9 ; le verdict de sdd_review.py intègre déjà ce
+# record-spec + record-security : faits en STEP 2.9 ; le verdict de sdd_review.py intègre déjà ce
 # gate — authorize reste la confirmation explicite avant tout [DONE]
 python .sdd/python/sdd_scripts/delivery_gate.py authorize --feat-number {n} --workflow sdd-review --run-id "$SDD_RUN_ID" --json
 ```
@@ -373,16 +383,19 @@ Agent: adversarial-reviewer
 ```
 
 - L'agent produit `workspace/.sys/.validation/{n}-adversarial.json`
-  puis appelle `ingest_agent_report --type adversarial` qui insère dans
+  puis appelle `ingest_agent_report --type adversarial --keep-json` qui insère dans
   `validation_reports(report_type='adversarial', verdict='informational')`.
+  Seul `security_verifications[]` / `security_missed[]` (contre-vérification
+  Stage C) est relu par `record-security` ; les `[ADV_*]` restent informatifs.
 - **Verdict consolidé inchangé** : les `[ADV_*]` ne sont PAS agrégés
   dans `validation_reports(report_type='review')` ni dans l'exit code.
   C'est un canal séparé consultable via :
   ```bash
   # Audit final 2026-06-07 (BROKEN-4 closure) : query_console_db.py n'expose
   # pas `--raw-sql` (subcommands explicites uniquement). Pour consulter le
-  # canal adversarial, utiliser sqlite3 CLI directement :
-  sqlite3 workspace/db/console.db \
+  # canal adversarial, utiliser sqlite3 CLI directement, en lecture seule
+  # (`-readonly` obligatoire — hook block_state_forgery, [STATE_FORGERY_BLOCKED]) :
+  sqlite3 -readonly workspace/db/console.db \
     "SELECT feat_number, verdict, payload_json FROM validation_reports
      WHERE report_type='adversarial' AND feat_number={n}
      ORDER BY id DESC LIMIT 1"

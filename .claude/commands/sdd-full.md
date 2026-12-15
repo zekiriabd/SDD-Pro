@@ -94,7 +94,7 @@ sauter une action, ne jamais en inventer une, ne jamais réordonner.
 | `checkpoint` | afficher `reason` + `plans` + rapport, **attendre** la réponse humaine `ok` / `stop` / `retry` | `ok` → `options.ok` ; `stop` → STOP propre ; `retry` → `options.retry` |
 | `gate` | AskUserQuestion 2 options : « Valider manuellement (console, STOP) » → `options.validate` puis STOP ; « Continuer sans valider » → `options.continue` | aucun (la décision vit dans la gate) |
 | `stop` | émettre la ligne d'erreur (`error`, `reason`, `fix`, `report`) ; si `resumable` : `/sdd-full {n} --resume` après correction / validation | aucun |
-| `script` vérification (`phase_id` ∈ `verify-build`, `verify-tests`, `record-spec`, `record-readiness`) | exécuter `command` (`verify_build.py`, `verify_tests.py --coverage`, `delivery_gate.py record-spec/record-readiness`) — build/tests **réellement exécutés**, preuve signée dans `delivery_evidence` | `record_hint` (`--step … --status pass` si exit 0, `fail` sinon) |
+| `script` vérification (`phase_id` ∈ `verify-build`, `verify-tests`, `record-spec`, `record-security`, `record-readiness`) | exécuter `command` (`verify_build.py`, `verify_tests.py --coverage`, `delivery_gate.py record-spec/record-security/record-readiness`) — build/tests **réellement exécutés**, preuve signée dans `delivery_evidence` | `record_hint` (`--step … --status pass` si exit 0, `fail` sinon) |
 | `done` | exécuter le gate de livraison (STEP 2) **puis** `end_run` (`run_close.py`) puis `recap` | — |
 
 **Échec d'une action** : enregistrer `--status fail` (ou le verdict RED) puis
@@ -151,7 +151,7 @@ Sur `action: done` :
 
 ```bash
 # GATE DE LIVRAISON (SSoT @.sdd/docs/delivery-gates.md) — build + tests +
-# coverage + spec_compliance + readiness PROUVÉS (delivery_evidence)
+# coverage + spec_compliance + security + readiness PROUVÉS (delivery_evidence)
 python .sdd/python/sdd_scripts/delivery_gate.py authorize --feat-number {n} --workflow sdd-full --run-id "$RUN_ID" --json
 # clôture EXPLICITE du run — commande fournie par le planner (champ end_run) ;
 # run_close.py re-soumet completed|partial au gate (refus → failed, exit 2)

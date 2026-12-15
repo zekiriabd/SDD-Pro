@@ -174,3 +174,64 @@ class CorsSettings(BaseSettings):
 Identique §4.5.5 (syntaxe JSON / YAML / Python), plus :
 - Grep défensif post-write : si la valeur contient `*` ou `AllowAnyOrigin` →
   ERROR `[STACK_MALFORMED]` + STOP.
+
+## 4.5.7 Pattern B — `stack.md` = SSoT des valeurs de config (déplacé de `agents/arch.md`, 2026-12-11)
+
+Les sections DB/Auth/SMTP de `appsettings.json` / `application.yml` /
+`config/default.json` / `app/config.py` sont **peuplées avec les valeurs en
+clair lues depuis `stack.md`** (fichier NON versionné depuis 2026-11-14, local
+au poste — préférer des placeholders `${VAR}` pour les secrets).
+
+Le code applicatif lit la config native :
+`IConfiguration["ConnectionStrings:Default"]`,
+`@Value("${spring.datasource.password}")`, `config.get('db.password')`,
+`Settings().db_password`. **Plus jamais** d'accès direct aux env vars shell
+pour ces clés : `Environment.GetEnvironmentVariable("DB_*")`,
+`process.env.DB_*`, `os.environ["DB_*"]`, `@Value("${DB_*}")` dans le code
+applicatif → `[SEC_ENV_VAR_FORBIDDEN]` (cf. `error-classification.md §1.11`).
+
+`appsettings.json` / `application.yml` / `config/default.json` générés doivent
+figurer dans le `.gitignore` du projet généré : copier
+`@.sdd/templates/generated-project.gitignore.template` vers
+`workspace/src/{ProjectName}/.gitignore` à la création de chaque projet
+(backend, frontend, fullstack, mobile), puis adapter seulement si le stack
+documente une exception explicite.
+
+## 4.5.bis Anti-leak check (validation post-écriture)
+
+Grep `appsettings.json` après écriture : absence des motifs
+`Password=[^"]+[^"]`, `TenantId=\"[a-f0-9-]{36}\"`,
+`ClientId=\"[a-f0-9-]{36}\"` (valeurs réelles GUID / mot de passe). Motif
+détecté → ERROR `[ARCH_SECRET_LEAK]` + revert de l'écriture + STOP avant STEP 5.
+
+## 4.5.ter Validation des callbacks Azure AD canoniques
+
+- `AZ_FE_CALLBACKPATH` doit valoir `/authentication/login-callback`
+  (convention universelle SPA — cf. `stacks/auth/azure-ad.md §2`).
+- `AZ_BE_CALLBACKPATH` doit valoir `/signin-oidc` (convention
+  Microsoft.Identity.Web).
+
+Toute autre valeur → WARN `[AUTH_CALLBACK_NON_CANONICAL]` au scaffolding.
+Le Tech Lead arbitre ; si le choix est volontaire, il ajoute un ADR.
+
+## 4.5.quart Propagation `FrontendLocalPort` / `BackendLocalPort` (load-bearing)
+
+Après création des `.csproj`, lire `FrontendLocalPort` et `BackendLocalPort`
+du `## Project Config` et écrire `Properties/launchSettings.json` avec
+l'`applicationUrl` correct :
+
+```json
+{
+  "profiles": {
+    "https": { "applicationUrl": "https://localhost:{Port}", "commandName": "Project", "dotnetRunMessages": true,
+               "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" } },
+    "http":  { "applicationUrl": "http://localhost:{Port}",  "commandName": "Project" }
+  }
+}
+```
+
+Anti-pattern bloquant : laisser les ports par défaut du template `dotnet new`
+(5226/5014/7149/7157) au lieu des ports déclarés. Symptôme : la SPA appelle
+`https://localhost:44328/auth/config` (cf. `wwwroot/appsettings.json
+Api:BaseAddress`) ; si le backend écoute 5226, le navigateur renvoie
+`TypeError: Failed to fetch` et affiche « Backend indisponible ».

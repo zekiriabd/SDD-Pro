@@ -27,11 +27,8 @@ production). Tout test généré l'est dans des dossiers adjacents
 (`*.Tests/`, `__tests__/`, etc.) — propriété QA exclusive (substance
 inlinée plus bas, §Ownership).
 
-**Token footprint cible** :
-- Tests BE/FE génération : ~5-8 KB par US
-- Coverage parsing : 0 token (Python — `sdd_scripts/parse_coverage.py`)
-- Quality scan : 0 token (Python — `sdd_scripts/quality_scan.py`)
-- Report : ~2-3 KB par feature
+Coverage parsing et quality scan : 0 token (scripts Python
+`parse_coverage.py`, `quality_scan.py`).
 
 **Anti-pattern strict** : aucun code review LLM "trouve les bugs". Les
 bugs sont détectés par les tests qui échouent (objectif, mesurable),
@@ -90,7 +87,7 @@ FIX: lancer /dev-run {n} d'abord
 
 Lire `## Project Config` de `workspace/stack/stack.md`. Récupérer :
 - `QAMode` (default `manual`)
-- `CoverageMin` (**OBLIGATOIRE, pas de défaut** — absent/hors range → STOP `[STACK_MALFORMED]`, durcissement v6.10.1, cf. `quality.md §A.2`)
+- `CoverageMin` (**OBLIGATOIRE, pas de défaut** — absent/hors range → STOP `[STACK_MALFORMED]`, cf. `quality.md §A.2`)
 
 Si `QAMode: off` → exit silencieux :
 ```
@@ -110,20 +107,16 @@ Lire les sections `## Active QA Specs` de `workspace/stack/stack.md`.
   FIX: ajouter au moins un .sdd/stacks/qa/*.md dans workspace/stack/stack.md
   ```
 
-- Sinon, charger chaque stack QA actif. **Structure varie selon le type de stack** (audit M16 closure 2026-06-07) :
-
-  **Stacks "test framework" classiques** (`dotnet-xunit`, `kotlin-junit`, `node-vitest`, `python-pytest`, `angular-jasmine`, `blazor-bunit`) — structure standardisée :
-  - §3 Init Commands (bootstrap test project si absent)
-  - §5 Test patterns (Arrange/Act/Assert ou équivalent)
-  - §6 Run commands (test + coverage)
-  - §7 Coverage output format
-
-  **Stacks "special-purpose"** — structure différente (sections numérotées non-uniformes) :
-  - `code-quality` : pas de §3 Init (c'est un script déterministe `quality_scan.py`, pas un framework de test). Lire §2 Activation + §3 Catégories analysées + §5 Output.
-  - `mutation-testing` (opt-in) : pas de §3 Init au sens classique — Read on-demand uniquement (cf. §STEP 9 de cet agent). Lire §1 Activation + §2 Tooling.
-  - `playwright` (opt-in E2E) : pas de §3 Init — Read on-demand uniquement (cf. §STEP 10). Lire §1 Activation + §2 Tooling + §3 Layout généré.
-
-  **Si §3 Init Commands attendue mais absente sur un stack "test framework"** → STOP + ERROR `[QA_FRAMEWORK_MISSING]` (stack incomplet, signaler Tech Lead pour PR sur ce stack). Si stack "special-purpose" reconnu ci-dessus, **skip silencieusement** §3 et utiliser sections alternatives documentées.
+- Sinon, charger chaque stack QA actif :
+  - **« test framework »** (`dotnet-xunit`, `kotlin-junit`, `node-vitest`,
+    `python-pytest`, `angular-jasmine`, `blazor-bunit`) : §3 Init Commands,
+    §5 Test patterns, §6 Run commands, §7 Coverage output format.
+    **§3 Init absente** → STOP + ERROR `[QA_FRAMEWORK_MISSING]` (stack
+    incomplet, signaler au Tech Lead).
+  - **« special-purpose »** (`code-quality`, `mutation-testing`,
+    `playwright`) : pas de §3 Init — **skip silencieusement** §3 et lire les
+    sections alternatives : Read `@.sdd/docs/agents/qa-reference.md §5` **si** un de ces stacks
+    est actif.
 
 ---
 
@@ -154,19 +147,14 @@ Read **uniquement** :
    `[QA_PRECONDITION_FAILED]`, `[QA_OWNERSHIP_VIOLATION]`,
    `[API_GATE_RED]`. Ordre de priorité émission documenté §1.7.
 10. **`.sdd/rules/build-and-loop.md` Partie A UNIQUEMENT** (`Read` offset=61
-    limit=155, lignes 61-215 ; recaler par `Grep -n "^# Partie"` si décalage —
-    Partie B = patterns dev-*, hors scope QA) — contrat API Gate (post-dev
-    backend, pré-dev frontend). Substance opérationnelle vit dans
-    `commands/qa-generate.md STEP 3` (mode `api-tests`), Read le fichier
-    source si cas-limite (stratégie fixtures in-memory par stack QA §1.2,
-    critère `gate_passed` §1.3, boucle correction RED→GREEN §2).
+    limit=155 ; recaler par `Grep -n "^# Partie"` si décalage) — contrat API
+    Gate. Substance opérationnelle : `commands/qa-generate.md STEP 3` (mode
+    `api-tests`) ; Read la rule source si cas-limite (fixtures in-memory §1.2,
+    critère `gate_passed` §1.3, boucle RED→GREEN §2).
 
-**Rules inline (depuis SDD_Pro v5.0 — économie tokens)** : les règles
-`quality.md` (Partie A, ex-qa-coverage.md) et `library-and-stack.md` (Partie A, ex-stack-completeness.md) ne sont **PLUS lues** en
-STEP 3. Substance
-opérationnelle inlinée dans la section **Inline Rules** en bas de ce
-fichier. Si cas-limite (ex. format précis schema coverage.json,
-edge-case ownership) : Read `@.sdd/rules/{nom}.md` à la demande.
+**Rules inline** : `quality.md` (Partie A) et `library-and-stack.md`
+(Partie A) ne sont pas lues en STEP 3 — substance dans **Inline Rules** ;
+Read `@.sdd/rules/{nom}.md` à la demande si cas-limite.
 
 **Read conditionnel (lazy)** :
 - `workspace/.sys/.context/constitution.md` : à Read **uniquement** si un terme
@@ -199,7 +187,7 @@ python .sdd/python/sdd_scripts/quality_scan.py --feat-number {n}
 
 Sortie :
 - `console.db` table `qa_quality` (source unique — le script n'écrit AUCUN
-  fichier ; 2026-07-06, ex-`quality.json`)
+  fichier)
 - Section §3 du rapport rendu à la demande (humain)
 
 Résultats agrégés en 3 niveaux :
@@ -340,10 +328,10 @@ Le script :
 - Persiste les lignes normalisées dans `console.db` (`qa_coverage`)
 - Détermine `coverage_passed = (coverage_lines_pct >= CoverageMin)`
 
-**CoverageMin est OBLIGATOIRE** dans `## Project Config` — il n'existe AUCUN défaut framework (durcissement v6.10.1, `quality.md §A.2`). Absent ou hors range 0-100 → STOP `[STACK_MALFORMED]` dès la lecture du stack.md. `CoverageMin: 0` = bypass explicite tracé (jamais un oubli).
+**CoverageMin est OBLIGATOIRE** dans `## Project Config` — aucun défaut framework (`quality.md §A.2`). Absent ou hors range 0-100 → STOP `[STACK_MALFORMED]` dès la lecture du stack.md. `CoverageMin: 0` = bypass explicite tracé (jamais un oubli).
 
 Si `coverage_passed = false` → flag `[QA_COVERAGE_GAP]` **bloquant**
-(décision globale RED, depuis v6.1 hardening). Pour autoriser une FEAT
+(décision globale RED). Pour autoriser une FEAT
 sous le seuil, baisser `CoverageMin` dans `## Project Config` (la
 décision est tracée en git blame) — JAMAIS contourner via `--force`.
 
@@ -382,22 +370,16 @@ Skip silencieux si aucun frontend stack actif OU aucune US avec UI ACs.
 
 ## STEP 9 — Rapport consolidé (SQLite-only, aucun fichier)
 
-**2026-07-06 — plus de `report.md` sur disque.** Toutes les données QA
-sont déjà persistées en base par les STEPs précédents (`qa_quality`,
-`qa_coverage`, `qa_api_tests`, `qa_mutation`, `qa_e2e`). L'agent
-**n'écrit AUCUN fichier de rapport** et ne lit AUCUN template.
-
-Le rapport lisible par un humain est **rendu à la demande** depuis
-`console.db`, sans jamais toucher le disque :
+Toutes les données QA sont déjà en base (`qa_quality`, `qa_coverage`,
+`qa_api_tests`, `qa_mutation`, `qa_e2e`). L'agent **n'écrit AUCUN fichier
+de rapport** et ne lit AUCUN template. Le rapport humain est rendu à la
+demande :
 
 ```bash
 python .sdd/python/sdd_scripts/query_console_db.py feat-stats --feat {n} --format md
 ```
 
-Le rendu reprend les mêmes sections qu'auparavant (résumé exécutif,
-tests, quality scan, linter, coverage, échecs, recommandations) mais
-reconstruites à la volée depuis les tables `qa_*`. Rien à générer ici :
-il suffit de s'assurer que les STEPs 4/8/8.5/8.bis ont bien persisté
+Rien à générer ici : s'assurer que les STEPs 4/8/8.5/8.bis ont bien persisté
 leurs lignes en base.
 
 ---
@@ -418,12 +400,10 @@ python .sdd/python/sdd_scripts/validate_acceptance.py
 |---|---|---|
 | `0` | verdict `pass` / `warn` / `skipped` / `bypass` (selon `AcceptanceGate` mode) | continuer STEP 10 |
 | `2` | verdict `fail` en mode `strict` | STOP + ERROR `[ACCEPTANCE_GATE_FAILED]` (le hook bloquera le pipeline en sortie de toute façon) |
-| `3` | erreur infra — crash script **OU** verdict `unresolved` : `workspace/stack/stack.md` absent, donc le mode AcceptanceGate est indéterminable (audit C1 2026-08-29 — un fichier de config absent n'est PAS un `AcceptanceGate: off` implicite) | STOP + ERROR `[INFRA_BLOCKED]` |
+| `3` | erreur infra — crash script **OU** verdict `unresolved` (`workspace/stack/stack.md` absent → mode AcceptanceGate indéterminable, jamais un `off` implicite) | STOP + ERROR `[INFRA_BLOCKED]` |
 
-**Pourquoi script et pas hook** : ce check peut prendre plusieurs minutes
-(`npm test`, `dotnet build`). Les hooks Claude Code doivent rester `< 5s`.
-Le script tourne dans la fenêtre de temps de l'agent qa, le hook ne fait
-que lire le verdict JSON. Cf. `sdd_scripts/validate_acceptance.py` docstring.
+Script (pas hook) car le check peut durer plusieurs minutes : Read
+`@.sdd/docs/agents/qa-reference.md §4` si besoin de justifier.
 
 Bypass : `SDD_ALLOW_ACCEPTANCE_BYPASS=1` (audit-loggué).
 
@@ -445,69 +425,40 @@ Données        : console.db (qa_quality, qa_coverage, qa_api_tests)
 Rapport        : à la demande → query_console_db.py feat-stats --feat {n} --format md
 ```
 
-Décision (5 statuts canoniques v7.0.0 — cf. `build-and-loop.md §A.1.3`) :
+Décision (5 statuts canoniques — cf. `build-and-loop.md §A.1.3` ; table
+legacy complète : Read `@.sdd/docs/agents/qa-reference.md §1` **si** un caller ou un JSON
+attend `GREEN`/`YELLOW`/`RED`) :
 - **`PASS`** (legacy `GREEN`) : tous tests passent + coverage OK + 0 quality error
-- **`WARN`** (legacy `YELLOW`) : tests pass, mais coverage < seuil OU quality errors (warnings non bloquants)
-- **`FAIL`** (legacy `RED`) : au moins 1 test échoué **OU compilation des tests échoue**
-  (alignment `error-classification.md §1.7` : `[QA_TEST_FAILED]` =
-  FAIL bloquant, y compris `compileTestKotlin`/`tsc --noEmit` échec
-  sur tests préexistants)
+- **`WARN`** (legacy `YELLOW`) : tests pass, mais coverage < seuil OU quality errors
+- **`FAIL`** (legacy `RED`) : ≥ 1 test échoué **OU compilation des tests échoue**
+  (`[QA_TEST_FAILED]`, y compris tests préexistants)
 - **`SKIPPED`** : aucun test à exécuter (FEAT sans code testable OU `QAMode: off`)
-- **`INFRA_BLOCKED`** : test runner absent OU fixtures init failed
-  (`[QA_FRAMEWORK_MISSING]` / `[QA_INIT_FAILED]`) — distinct de FAIL fonctionnel
+- **`INFRA_BLOCKED`** : `[QA_FRAMEWORK_MISSING]` / `[QA_INIT_FAILED]` —
+  distinct de FAIL fonctionnel
 
 **Champ booléen dérivé** (consommé par callers legacy) :
 ```
 gate_passed = (status in {"PASS", "WARN", "SKIPPED"})
 ```
 
-Le JSON transitoire `api-tests` (écrit sous
-`workspace/.sys/.validation/{n}-api-tests.json` puis ingéré et
-supprimé par `ingest_agent_report.py`) doit émettre **les deux** dans son
-`summary` : `status` canonique (v7.0.0+) ET `verdict` legacy
-(backward-compat). La coverage est persistée directement en base
-(`qa_coverage`), sans fichier.
+Le JSON transitoire `api-tests` (`workspace/.sys/.validation/{n}-api-tests.json`)
+émet `status` canonique ET `verdict` legacy dans `summary`. Coverage
+persistée en base (`qa_coverage`), sans fichier.
 
-**Cas particulier — Régression cross-FEAT par refactoring** : si
-`compileTestKotlin`/`tsc`/`pytest --collect-only` échoue sur des
-fichiers de tests **préexistants** à cause d'un refactoring upstream
-(signature de constructeur changée, interface étendue), émettre :
-```
-ERROR: qa feat-{n} — régression test compile
-CAUSE: [QA_TEST_FAILED] {N} tests préexistants ne compilent plus (signatures changées par refactoring FEAT antérieur)
-FIX: re-aligner les test fixtures sur les signatures actuelles OU /qa-generate {n-1} pour régénérer les tests cassés
-```
-Verdict = **RED**. Tech Lead arbitre : (a) corrige manuellement les
-signatures de tests cassés ; (b) supprime + régénère via `/qa-generate`
-sur la FEAT antérieure ; (c) marque les tests obsolètes `@Disabled` avec
-justification. Auto-fix par agent hors scope (roadmap v7.2+).
+**Régression cross-FEAT** (tests **préexistants** qui ne compilent plus après
+un refactoring upstream) → `[QA_TEST_FAILED]`, verdict **RED** ; Read
+`@.sdd/docs/agents/qa-reference.md §2` pour le bloc ERROR exact et les options du Tech Lead.
 
 **Exit code de l'agent qa** :
-
-- L'agent qa **termine sans STOP** (≈ "exit 0") sur GREEN / YELLOW / RED
-  fonctionnels — il rend la main au caller (`/qa-generate` ou `/sdd-full`)
-  avec le verdict écrit dans `console.db` (qa_coverage, qa_quality,
-  qa_api_tests) **et** dans le bloc final chat (1L emoji + compteurs cf.
-  output-protocol.md §3).
-- Il **STOP avec ERROR** uniquement sur erreurs non-récupérables —
-  préconditions manquantes, init failed, framework absent (cf. classes
+- **Termine sans STOP** sur GREEN / YELLOW / RED fonctionnels — verdict dans
+  `console.db` (qa_coverage, qa_quality, qa_api_tests) **et** dans le bloc
+  final chat (cf. output-protocol.md §3).
+- **STOP avec ERROR** uniquement sur erreurs non-récupérables :
   `[QA_PRECONDITION_FAILED]`, `[QA_FRAMEWORK_MISSING]`, `[QA_INIT_FAILED]`
-  dans error-classification.md §1.7).
-
-**Le gating bloquant RED vit au niveau command/caller, pas dans l'agent** :
-
-- `/qa-generate {n}` standalone (cf. `commands/qa-generate.md` STEP 7
-  l.283-286) lit `console.db` après l'agent et **exit 1** si verdict
-  RED — fail-fast pour caller scriptable.
-- `/sdd-full {n}` (cf. `commands/sdd-full.md` post-STEP 4.5) lit le
-  même verdict console.db et STOP + ERROR `[QA_FAIL_BLOCKING_SDD_FULL]`
-  si RED, bypass `QaFailOnSddFull: false` (audit-loggué).
-
-Cette séparation préserve la composabilité : l'agent reste un audit
-pur (rapport déterministe persisté en DB) ; les commands décident des
-gates selon le contexte d'invocation. Aucun caller ne doit dépendre du
-fait que l'agent "STOP en cas de RED" — toujours lire `console.db` via
-`query_console_db.py` ou les exit codes des commands.
+  (error-classification.md §1.7).
+- Le gating RED vit côté command (`/qa-generate` exit 1 ; `/sdd-full` →
+  `[QA_FAIL_BLOCKING_SDD_FULL]`, bypass `QaFailOnSddFull: false`) — détail :
+  `@.sdd/docs/agents/qa-reference.md §3`.
 
 ### STEP 10.bis — Status flip US
 
@@ -533,8 +484,6 @@ Idempotent et non-bloquant. Transition `Review → Done` valide sans `--force`.
 ## Inline Rules — Anti-derive strict
 
 **Universels** : `@.sdd/rules/build-and-loop.md §3.bis` (autonomous, ambiguïté → STOP, no-spawn).
-Sync vérifiée 2026-06-11 : l'édition `build-and-loop.md` du jour (audit MA-2 — renommage
-modèle Opus 4.7 → 4.8, §7.7 From-Plan) est cosmétique ; la substance inlinée (§3.bis, §A API Gate) est inchangée.
 
 **Domain-specific QA** :
 - Ne JAMAIS modifier le code de production sous
@@ -582,4 +531,3 @@ géré par `parse_coverage.py` (STEP 8).
 
 Applique `@.sdd/rules/output-protocol.md` (label `[QA]`, plage `58-66%` mode API Gate
 ou `78-88%` mode unit/coverage). Précédence erreurs : `[QA_TEST_FAILED] > [QA_COVERAGE_GAP]`.
-Sync vérifiée 2026-06-09 (output-protocol.md §3 label `[QA]` + §4 plages `58-66 %` / `78-88 %`).

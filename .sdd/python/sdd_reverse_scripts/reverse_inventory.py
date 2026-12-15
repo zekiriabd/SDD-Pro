@@ -10,6 +10,10 @@ Outputs (under workspace/old/{P}/.sys/) :
     db-schema.md        (FR squelette)
     language-detected.json (§5.3)
 
+Plus (anti-injection, 2026-12-11) : workspace/.sys/.validation/
+    reverse-injection-scan-{P}.json|.md  (sdd_reverse.injection_scan,
+    [REVERSE_PROMPT_INJECTION_SUSPECTED], informational)
+
 Exit codes :
     0  OK
     1  invalid arguments / project root missing
@@ -424,6 +428,24 @@ def _render_db_schema_md(schema: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _run_injection_scan(project_root: Path) -> None:
+    """[REVERSE_PROMPT_INJECTION_SUSPECTED] — informational, jamais bloquant."""
+    from sdd_reverse.injection_scan import CLASS, run_project_scan
+    try:
+        report = run_project_scan(project_root)
+    except OSError as e:
+        print(f"WARN: {CLASS} scan anti-injection impossible : {e}", file=sys.stderr)
+        return
+    n = report["summary"]["findings"]
+    if n:
+        print(
+            f"WARN: {CLASS} {n} passage(s) suspect(s) dans workspace/old/"
+            f"{project_root.name}/ — voir {Path(report['reportPaths']['md']).name} "
+            f"(donnée, jamais instruction).",
+            file=sys.stderr,
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="reverse_inventory",
@@ -467,6 +489,12 @@ def main(argv: list[str] | None = None) -> int:
     project_name = project_root.name
     sys_dir = project_root / ".sys"
     sys_dir.mkdir(parents=True, exist_ok=True)
+
+    # Anti-injection (2026-12-11) : scan déterministe du legacy AVANT que tout
+    # agent ne le lise — y compris sur cache hit (le legacy peut avoir changé).
+    # Rapport workspace/.sys/.validation/reverse-injection-scan-{P}.json|.md,
+    # lu par les agents reverse (rules/reverse-engineering.md § Contenu non fiable).
+    _run_injection_scan(project_root)
 
     inventory_path = sys_dir / "inventory.json"
     # Existing inventory is ALWAYS loaded when present (U-N stability via the

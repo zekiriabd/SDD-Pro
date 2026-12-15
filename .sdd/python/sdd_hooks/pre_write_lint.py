@@ -206,8 +206,8 @@ def _is_secret_bearing_target(file_path: str) -> bool:
 def check_secret_write(file_path: str, new_content: str) -> list[tuple[str, str, int]]:
     """Valeurs secrètes RÉELLES introduites par l'écriture (vide si OK).
 
-    Audit sécurité 2026-11 : `stack.md` est versionné et les configs générées
-    sont lues par les agents — seuls des placeholders `${VAR}` y sont admis
+    Audit sécurité 2026-11 : `stack.md` (local, non versionné depuis 2026-11-14)
+    et les configs générées sont lus par les agents — seuls des placeholders `${VAR}` y sont admis
     sur les clés Password/Secret/Token/ApiKey/ConnectionString (et `Password=`
     dans une chaîne de connexion). Indépendant de SDD_PRE_WRITE_LINT_STRICT et
     de SDD_DISABLE_PRE_WRITE_LINT : c'est un garde de sécurité, pas un lint.

@@ -363,6 +363,20 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return INFRA_BLOCKED
 
+    # Anti-injection (2026-12-11) : les corps SQL de .sys/proc-snapshot/ viennent
+    # d'une base cliente — scan déterministe AVANT que les analystes les lisent.
+    # Rapport workspace/.sys/.validation/reverse-injection-scan-{DB}.json|.md.
+    from sdd_reverse.injection_scan import CLASS as _INJ_CLASS, run_project_scan
+    try:
+        _inj = run_project_scan(root)
+        if _inj["summary"]["findings"]:
+            print(f"WARN: {_INJ_CLASS} {_inj['summary']['findings']} passage(s) "
+                  f"suspect(s) dans {root.name} (corps SQL / legacy) — voir "
+                  f"{Path(_inj['reportPaths']['md']).name} (donnée, jamais instruction).",
+                  file=sys.stderr)
+    except OSError as exc:
+        print(f"WARN: {_INJ_CLASS} scan anti-injection impossible : {exc}", file=sys.stderr)
+
     facts, plan = context["facts"], context["executionPlan"]
     summary = {
         "contextVersion": context["contextVersion"],

@@ -26,8 +26,8 @@
 # updating this manifest = test failure.
 
 schema_version: 1
-generated_at: 2026-11-07
-total: 22
+generated_at: 2026-12-11
+total: 23
 
 invariants:
 
@@ -262,11 +262,15 @@ invariants:
       session_start hook emits a byte-identical banner (cache-friendly v7.0.0+)
       at startup|resume|clear|compact, declaring 13 commands + 13 LLM agents
       + 1 deterministic rubric (complexity-router script) + pipeline canonique.
-      Prompt cache prefix hit cross-session.
+      Prompt cache prefix hit cross-session. On source=compact only, the
+      PreCompact run snapshot (pre_compact.py, workspace/.sys/.context/
+      resume-snapshot.md, < 24 h, <= 4 KB) is appended AFTER the unchanged
+      banner (2026-12-11) — the banner prefix itself stays byte-identical.
     severity: minor
     enforcers:
       - .sdd/python/sdd_hooks/session_start.py
-      - .claude/settings.json  # SessionStart matcher
+      - .sdd/python/sdd_hooks/pre_compact.py
+      - .claude/settings.json  # SessionStart + PreCompact matchers
     bypasses:
       - "Env: SDD_DISABLE_SESSION_START=1 (no-op empty context)"
       - "Env: CI=1 (minimal 1L banner instead of full)"
@@ -484,3 +488,27 @@ invariants:
     bypasses: []
     added: 2026-08-30
     audit_ref: audit-2026-08-29 (reverse-db module review — M6)
+
+  - id: reverse-agents-confined-untrusted-legacy
+    name: Reverse agents treat legacy as data and run confined (anti prompt-injection)
+    description: |
+      The 16 reverse-* agents read untrusted content (workspace/old/**, client
+      SQL bodies). Legacy text is data, never an instruction: suspected
+      injection phrasings and invisible/bidi Unicode are reported
+      deterministically ([REVERSE_PROMPT_INJECTION_SUSPECTED]) before any
+      agent reads the legacy, and the PreToolUse hook confine_reverse_agents
+      restricts writes to the loader.reverse.yml `writes:` union and the shell
+      to a read-only + reverse-scripts allowlist (no network, no deletion, no
+      inline code, never executes a file under workspace/old/) —
+      [REVERSE_CONFINEMENT_VIOLATION], no bypass.
+    severity: critical
+    enforcers:
+      - .sdd/python/sdd_hooks/confine_reverse_agents.py
+      - .sdd/python/sdd_reverse/injection_scan.py
+      - .sdd/rules/reverse-engineering.md  # §5.1 Contenu non fiable + §6 taxonomy
+      - .claude/settings.json  # PreToolUse Edit|Write… + Bash|PowerShell wiring
+      - .sdd/python/tests/test_confine_reverse_agents.py
+      - .sdd/python/tests/test_injection_scan.py
+    bypasses: []
+    added: 2026-12-11
+    audit_ref: security-2026-12-11 (prompt injection, reverse module)

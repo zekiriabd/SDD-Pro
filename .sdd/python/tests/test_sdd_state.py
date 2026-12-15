@@ -233,9 +233,12 @@ class TestSddState(unittest.TestCase):
         self.assertIsNotNone(phase["endedAt"])
 
     def test_set_phase_emits_phase_end_event(self) -> None:
+        # Phase `us_generate` (et non `readiness`) : l'intention est l'émission
+        # de l'événement ; readiness pass est désormais gardée par
+        # sdd_lib.phase_guard ([STATE_FORGERY_BLOCKED], cf. test_phase_guard.py).
         run_id = self._new_run(feat=1)
         _run(
-            ["set-phase", "--run-id", run_id, "--phase", "readiness", "--status", "pass"],
+            ["set-phase", "--run-id", run_id, "--phase", "us_generate", "--status", "pass"],
             cwd=self.fake,
         )
         events = self._read_events()
@@ -244,7 +247,7 @@ class TestSddState(unittest.TestCase):
             if e.get("event") == "phase.end" and e.get("runId") == run_id
         ]
         self.assertEqual(len(phase_ends), 1)
-        self.assertEqual(phase_ends[0]["phase"], "readiness")
+        self.assertEqual(phase_ends[0]["phase"], "us_generate")
         self.assertEqual(phase_ends[0]["status"], "pass")
 
     def test_set_phase_with_payload_json(self) -> None:
@@ -313,11 +316,24 @@ class TestSddState(unittest.TestCase):
         """Round-trip F-M2 : phases émises via set-phase (noms canoniques)
         doivent être reconnues par resume-target."""
         run_id = self._new_run(feat=1)
-        for phase in ("us_generate", "readiness", "plan"):
+        for phase in ("us_generate", "plan"):
             _run(
                 ["set-phase", "--run-id", run_id, "--phase", phase, "--status", "pass"],
                 cwd=self.fake,
             )
+        # readiness pass via la CLI est gardée ([STATE_FORGERY_BLOCKED] : ré-exécution
+        # de validate_readiness, NO-GO sur ce repo factice) — l'intention du test est
+        # resume-target : la ligne est semée directement en base.
+        conn = self._open_db()
+        try:
+            conn.execute(
+                "INSERT INTO run_phases (run_id, phase, status, started_at, ended_at) "
+                "VALUES (?, 'readiness', 'pass', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                (run_id,),
+            )
+            conn.commit()
+        finally:
+            conn.close()
         result = _run(["resume-target", "--run-id", run_id], cwd=self.fake)
         self.assertEqual(result.returncode, 0, msg=result.stderr)
         # us_generate/readiness/plan done → prochaine phase = arch/dev_run (STEP_4)

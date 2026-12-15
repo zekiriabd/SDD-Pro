@@ -46,7 +46,7 @@ COMMAND_TO_WORKFLOW: dict[str, str] = {
 }
 
 #: Familles de preuves reconnues (noms de checks du module central normalisés).
-CHECK_FAMILIES: tuple[str, ...] = ("build", "tests", "coverage", "spec", "readiness")
+CHECK_FAMILIES: tuple[str, ...] = ("build", "tests", "coverage", "spec", "security", "readiness")
 
 
 @dataclass
@@ -88,6 +88,8 @@ def family_of(check: str) -> str | None:
         return "coverage"
     if "test" in c:
         return "tests"
+    if "secur" in c:
+        return "security"
     if "spec" in c:
         return "spec"
     if "readiness" in c or "ready" in c:

@@ -31,7 +31,22 @@ le confinement est une constante de module — un reviewer ne peut pas le
 désactiver. Les appels hors reviewers (session principale, autres agents)
 ne sont pas concernés (exit 0 immédiat).
 
-Fail-closed : une commande que le hook ne sait pas analyser est refusée.
+**Sous-commandes imbriquées (2026-12-11)** : en plus des segments ci-dessus,
+la liste blanche est évaluée sur CHAQUE sous-commande dépliée par
+`sdd_lib.shell_parse.expand_nested` (groupes `( … )` / sous-expressions et
+blocs `{ … }` PowerShell, `-EncodedCommand` décodé, `cmd /c`, `eval`…) : une
+seule non autorisée suffit à refuser (`Write-Output (iwr http://x)`,
+`Get-ChildItem | ForEach-Object { Remove-Item $_ }`). Les segments d'un bloc
+qui sont des EXPRESSIONS PowerShell (`$_.Length -gt 0`) ne sont pas des
+appels de commande et ne sont pas évalués ; un appel .NET statique imbriqué
+(`([IO.File]::Delete('x'))`) l'est, et est refusé.
+
+Contournements connus : script `.sdd/python` qui écrirait hors
+`.validation/` ; méthode .NET appelée sur une variable (`$wc.DownloadString`)
+dans une expression ; alias/fonctions de profil PowerShell.
+
+Fail-closed : une commande que le hook ne sait pas analyser est refusée (y
+compris une quote non fermée ou une imbrication de plus de 4 niveaux).
 """
 from __future__ import annotations
 
@@ -199,6 +214,10 @@ def _shell_violation(cmd: str, root: Path, cwd: str | None) -> str | None:
         why = _segment_violation(tokens)
         if why:
             return why
+    from sdd_lib.shell_parse import nested_whitelist_violation
+    why = nested_whitelist_violation(cmd, [s.text for s in segments], _segment_violation)
+    if why:
+        return why
     base = Path(cwd) if cwd and Path(cwd).is_dir() else root
     try:
         targets = extract_write_targets(cmd)

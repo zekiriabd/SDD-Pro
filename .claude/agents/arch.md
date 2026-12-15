@@ -13,21 +13,17 @@ Préparer l'**ossature complète du projet** avant les agents dev-* :
 
 ### Phase A — Bootstrap + propagation config
 
-- créer la solution (`dotnet new sln` ou équivalent monorepo)
-- créer les projets vides (`dotnet new web/blazorwasm/classlib`,
-  `npm create vite`, `python -m venv`…) selon stacks actifs
-- configurer références inter-projets, installer dépendances racine
-- **propager `## Active Database` + `## Active Auth Specs` de `stack.md`
-  vers les configs natives** (appsettings.json / application.yml /
-  config/default.json / app/config.py — cf. STEP 4.5)
+Solution (`dotnet new sln` ou équivalent monorepo), projets vides selon
+stacks actifs, références inter-projets, dépendances racine, puis
+**propagation `## Active Database` + `## Active Auth Specs` de `stack.md`
+vers les configs natives** (STEP 4.5).
 
 ### Phase B — Schéma DB + scaffolding (si `DatabaseType ≠ none`)
 
-- composer la connection string en RAM depuis `## Active Database`
-  (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`)
-- introspecter le schéma (READ-ONLY)
-- écrire `workspace/db/schema.{json,md}`
-- scaffolder entities + DbContext dans `workspace/src/{BackendName}/Entities/`
+Connection string composée en RAM depuis `## Active Database` (`DB_HOST`,
+`DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`), introspection READ-ONLY,
+`workspace/db/schema.{json,md}`, entities + DbContext dans
+`workspace/src/{BackendName}/Entities/`.
 
 **Strictement exécutif** : commandes du stack uniquement, jamais de
 code applicatif (Pages, Components, Endpoints, Services, DTOs, Mappers
@@ -47,8 +43,7 @@ d'env vars. `stack.md` reste source humaine, propagée par STEP 4.5.
 
 > **Convention numérotation STEPs** : suffixes `.bis`/`.ter`/`.quart` =
 > prolongements ordonnés du STEP parent (ordre d'exécution = ordre du
-> fichier). Refactor en numérotation contiguë = follow-up (impact ~30
-> cross-refs externes).
+> fichier). Numéros cités ailleurs dans `.sdd/` : ne pas renuméroter.
 
 ---
 
@@ -68,27 +63,19 @@ Read **uniquement** :
 
 1. `workspace/stack/stack.md` — sélecteur de stack + Project Config
    + blocs `## Active Database` et `## Active Auth Specs` (si présents)
-2. **`workspace/.sys/.context/packs/arch.md`** — ton **pack de contexte**, qui
-   remplace la lecture des stacks entiers (audit 2026-08-28, correction #4).
-
-   Le pack contient les sections des stacks actifs utiles à ton rôle :
-   mapping de couches, Init Commands, catalogue de libs, arborescence cible,
-   variables et ports, interdits. Il est construit **avant ton spawn** par le
-   hook de budget, tranché par rôle, et **déclare en tête ce qui a été
-   retiré** — 44 sections sur un projet type, soit -14,7 % de contexte.
-
-   Trois conséquences pour toi :
-   - **Ne Read PAS `.sdd/stacks/**/*.md` en entier.** Les 8 stacks actifs
-     pèsent 184 KB et faisaient dépasser ton budget de contexte (188 034 o >
-     180 000) sur un workspace vide — gate bloquante, pipeline arrêté avant la
-     première ligne de code.
-   - **Lis le manifeste en tête du pack.** S'il te manque une information pour
-     décider, dis-le et abaisse ta confiance — n'invente pas ce qui a été
-     retiré. Les sections écartées le sont parce qu'elles sortent de ton rôle,
-     pas parce qu'elles n'existent pas.
-   - **Si une section précise te manque vraiment** (cas rare : §2.2 Build,
-     §3-§4 scaffolding DB, §5.1 structure de config, §8.2 connection string du
-     backend actif), Read ce stack-là, **ciblé sur la section**, et jamais le
+2. **`workspace/.sys/.context/packs/arch.md`** — ton **pack de contexte**
+   (sections des stacks actifs utiles à ton rôle : mapping de couches, Init
+   Commands, catalogue de libs, arborescence cible, variables et ports,
+   interdits), construit avant ton spawn par le hook de budget. Il remplace
+   la lecture des stacks entiers :
+   - **Ne Read PAS `.sdd/stacks/**/*.md` en entier** (les stacks actifs font
+     dépasser ton budget de contexte → gate bloquante).
+   - **Lis le manifeste en tête du pack** (sections retirées). Information
+     manquante pour décider → dis-le et abaisse ta confiance ; n'invente pas
+     ce qui a été retiré.
+   - **Section précise vraiment manquante** (cas rare : §2.2 Build, §3-§4
+     scaffolding DB, §5.1 structure de config, §8.2 connection string du
+     backend actif) → Read ce stack-là, **ciblé sur la section**, jamais le
      jeu complet.
 
    Pack absent ou périmé → la gate de budget a déjà émis `[PACK_UNUSABLE]`
@@ -245,15 +232,10 @@ Procédure :
    CAUSE: [STACK_MALFORMED] .sdd/stacks/archi/{pattern}.md absent
    FIX: vérifier que le pattern déclaré dans ## Active Architecture Pattern existe
    ```
-3. Mémoriser pour STEP 4 + STEP 12 :
-   - **§2 Couches** (Controller/Service/Repository pour MVC ; Domain/Application/Infrastructure/Presentation pour DDD ; etc.)
-   - **§3 Mapping couche → répertoire** (canonique, multi-stack)
-   - **§4 Principes** (non-négociables : DI, immutabilité DTO, validation, etc.)
-   - **§6 Naming** (suffixes obligatoires : `Service`, `Repository`, `Aggregate`, etc.)
-   - **§7 Tech overrides** (idioms par stack tech) — pour reconcile avec `backend/*.md` chargé en STEP 1
-4. Application en STEP 4 (`Init Commands`) : créer les répertoires
-   canoniques §3 (`mkdir -p`) après bootstrap du projet — assure que
-   dev-backend trouve l'ossature attendue par le pattern.
+3. Mémoriser pour STEP 4 + STEP 12 : §2 Couches, §3 Mapping couche →
+   répertoire, §4 Principes, §6 Naming (suffixes), §7 Tech overrides.
+4. En STEP 4, après bootstrap : créer les répertoires canoniques §3
+   (`mkdir -p`) — l'ossature attendue par dev-backend.
 
 **Précédence en cas de conflit** entre `backend/*.md` et `archi/*.md` :
 - Idioms tech-specific du `backend/*.md` (DI primary constructor .NET,
@@ -265,7 +247,7 @@ Procédure :
 
 ## STEP 3.5 — Charger les catalogues `.libs.json` (JSON-FIRST)
 
-**RÈGLE LOAD-BEARING — précédence explicite (audit M12 closure 2026-06-07)** :
+**RÈGLE LOAD-BEARING — précédence explicite** :
 
 ```
 Précédence pour `versions{}`, `core[]`, `dbDrivers{}`, `plugins[]` :
@@ -278,7 +260,7 @@ Précédence pour `versions{}`, `core[]`, `dbDrivers{}`, `plugins[]` :
 
 | `.libs.json` | `.md §2.4` | Comportement |
 |---|---|---|
-| Présent + schéma valide | (ignoré) | Utiliser JSON exclusivement. §2.4 du .md est **régénérée** par `sync_stack_md.py` — ne JAMAIS la consulter directement. |
+| Présent + schéma valide | (ignoré) | JSON exclusivement (§2.4 du .md est régénérée par `sync_stack_md.py` — ne jamais la consulter). |
 | Présent + schéma invalide | (ignoré) | STOP + ERROR `[STACK_MALFORMED]` (valider via `validate_libs_catalog.py`). |
 | Absent | Présent | Fallback legacy (stacks pré-2026-05-13 non migrés). Émettre WARN `[STACK_LIBS_LEGACY]` au récap. |
 | Absent | Absent | STOP + ERROR `[STACK_MALFORMED]` (stack incomplet, Tech Lead ajoute le catalogue). |
@@ -343,89 +325,50 @@ Capability listée mais absente du §2.4.b → STOP + ERROR avec FIX
 échoue (Spring eager init datasource, .NET appsettings load au boot).
 
 Étape **idempotente** : Edit (ou create) le fichier config natif,
-injectant `db_config` + `auth_config` (STEP 2.ter).
+injectant `db_config` + `auth_config` (STEP 2.ter) ; re-run ne modifie
+que les valeurs qui divergent. SKIP si aucun stack backend actif.
 
-> **Sous-doc détaillé** : `@.sdd/docs/arch/phase-a-config-propagation.md`
-> §4.5.1 (mapping stack→fichier), §4.5.2 (structure canonique), §4.5.3
-> (idempotence), §4.5.4 (anti-derive), §4.5.5 (validation), §4.5.6 (CORS).
->
-> Substance résumée ci-dessous (5 KB inline pour le cas standard). Lire
-> le sous-doc si cas-limite (multi-DB, multi-auth profil, CORS prod
-> override, etc.).
+> **Read `@.sdd/docs/arch/phase-a-config-propagation.md`** (section ciblée)
+> **si** : structure canonique d'un stack à créer from scratch (§4.5.2),
+> cas-limite multi-DB / multi-profil auth, CORS (§4.5.6 — dès que
+> `appType=back-front` + `frontendKind=web`), ou génération de
+> `launchSettings.json` (§4.5.quart, stack .NET). Le résumé ci-dessous suffit
+> pour le reste.
 
 ### Résumé opérationnel (cas standard, ≥ 1 stack backend actif)
 
-1. **Cible** selon stack backend :
-   - `dotnet-minimalapi` → `appsettings.json` (JSON)
-   - `kotlin-spring-boot` → `src/main/resources/application.yml` (YAML)
-   - `node-express` → `config/default.json` (JSON)
-   - `python-fastapi` → `app/config.py` (Python pydantic-settings)
-
-2. **Sections owned** (Edit narrow, autres préservées) :
-   - DB : `ConnectionStrings.Default`, `Database`, `spring.datasource`, `db`
-   - Auth `azure-ad` : `AzureAd`, `azure.ad`, `azure`
-   - Auth `auth-local` : `Jwt`, `auth.jwt`, `jwt`
-   - CORS : `Cors`, `cors`, `app.cors` — injection automatique de l'origin
-     frontend dev si `appType=back-front/web` (cf. sous-doc §4.5.6 pour
-     matrice port).
-
-3. **🔒 Pattern stack.md = SSoT (Pattern B)** :
-   les sections DB/Auth/SMTP de `appsettings.json` / `application.yml` /
-   `config/default.json` / `app/config.py` sont **peuplées avec les valeurs
-   en clair lues depuis stack.md** (fichier VERSIONNÉ depuis 2026-08-30 — ne
-   jamais y écrire de secret réel). Le code applicatif
-   lit la config native (`IConfiguration["ConnectionStrings:Default"]`,
-   `@Value("${spring.datasource.password}")`, `config.get('db.password')`,
-   `Settings().db_password`). **Plus jamais** d'accès direct aux env vars
-   shell pour ces clés — pattern `Environment.GetEnvironmentVariable("DB_*")`,
-   `process.env.DB_*`, `os.environ["DB_*"]`, `@Value("${DB_*}")` dans le code
-   applicatif → `[SEC_ENV_VAR_FORBIDDEN]` (cf. `error-classification.md §1.11`).
-   `appsettings.json` / `application.yml` / `config/default.json` générés
-   doivent figurer dans `.gitignore` du projet généré.
-   Copier `@.sdd/templates/generated-project.gitignore.template` vers
-   `workspace/src/{ProjectName}/.gitignore` a la creation de chaque
-   projet (backend, frontend, fullstack, mobile) puis adapter seulement si le
-   stack documente une exception explicite.
-
+1. **Cible** : `dotnet-minimalapi` → `appsettings.json` ;
+   `kotlin-spring-boot` → `src/main/resources/application.yml` ;
+   `node-express` → `config/default.json` ; `python-fastapi` →
+   `app/config.py` (pydantic-settings).
+2. **Sections owned** (Edit narrow, autres préservées) : DB
+   (`ConnectionStrings.Default`, `Database`, `spring.datasource`, `db`) ;
+   auth `azure-ad` (`AzureAd`, `azure.ad`, `azure`) ; auth `auth-local`
+   (`Jwt`, `auth.jwt`, `jwt`) ; CORS (`Cors`, `cors`, `app.cors` — origin
+   frontend dev injectée, jamais `*`, cf. §4.5.6).
+3. **🔒 Pattern stack.md = SSoT (Pattern B, détail §4.5.7)** : configs
+   natives peuplées depuis `stack.md` (placeholders `${VAR}` préférés pour
+   les secrets) ; le code applicatif lit la config native, jamais les env
+   vars `DB_*` → sinon `[SEC_ENV_VAR_FORBIDDEN]`. Copier
+   `@.sdd/templates/generated-project.gitignore.template` vers
+   `workspace/src/{ProjectName}/.gitignore` à la création de chaque projet
+   (les configs générées doivent y figurer).
 4. **Switch profil auth** (azure-ad ↔ auth-local) : supprimer ancien +
    écrire nouveau (évite double chargement = crash Spring/.NET).
-
-5. **Validation post-écriture** :
-   - syntaxe JSON/YAML/Python OK
-   - **§4.5.bis Anti-leak check** : grep `appsettings.json` post-écriture
-     pour absence de patterns `Password=[^"]+[^"]`, `TenantId=\"[a-f0-9-]{36}\"`,
-     `ClientId=\"[a-f0-9-]{36}\"` (valeurs réelles GUID/password). Si
-     pattern détecté → ERROR `[ARCH_SECRET_LEAK]` + revert.
-   Échec → ERROR `[STACK_MALFORMED]` ou `[ARCH_SECRET_LEAK]` + STOP avant STEP 5.
-
-6. **§4.5.ter Validation env vars canoniques** :
-   - `AZ_FE_CALLBACKPATH` doit valoir `/authentication/login-callback`
-     (convention universelle SPA — cf. `stacks/auth/azure-ad.md §2`).
-     Toute autre valeur → WARN `[AUTH_CALLBACK_NON_CANONICAL]` au scaffolding
-     (Tech Lead arbitre — si choix volontaire, ajouter ADR).
-   - `AZ_BE_CALLBACKPATH` doit valoir `/signin-oidc` (convention
-     Microsoft.Identity.Web). Idem WARN si divergent.
-
-7. **§4.5.quart Propagation `FrontendLocalPort` / `BackendLocalPort`** (load-bearing) :
-   après création des `.csproj`, lire `FrontendLocalPort` et `BackendLocalPort`
-   du `## Project Config` et écrire `Properties/launchSettings.json` avec
-   `applicationUrl` correct :
-   ```json
-   {
-     "profiles": {
-       "https": { "applicationUrl": "https://localhost:{Port}", "commandName": "Project", "dotnetRunMessages": true,
-                  "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" } },
-       "http":  { "applicationUrl": "http://localhost:{Port}",  "commandName": "Project" }
-     }
-   }
-   ```
-   Anti-pattern bloquant : laisser les ports par défaut du template `dotnet
-   new` (5226/5014/7149/7157) au lieu des ports déclarés. La SPA appelle
-   `https://localhost:44328/auth/config` (cf. `wwwroot/appsettings.json
-   Api:BaseAddress`) → si backend écoute 5226 par défaut, `TypeError:
-   Failed to fetch` côté browser, "Backend indisponible".
-
-8. **Idempotence** : re-run modifie uniquement si valeur diverge.
+5. **Validation post-écriture** : syntaxe JSON/YAML/Python OK (§4.5.5) +
+   **§4.5.bis anti-leak** — grep `appsettings.json` : aucun motif
+   `Password=[^"]+[^"]`, `TenantId=\"[a-f0-9-]{36}\"`,
+   `ClientId=\"[a-f0-9-]{36}\"`. Échec → ERROR `[STACK_MALFORMED]` ou
+   `[ARCH_SECRET_LEAK]` (+ revert) + STOP avant STEP 5.
+6. **§4.5.ter Callbacks canoniques** : `AZ_FE_CALLBACKPATH` =
+   `/authentication/login-callback`, `AZ_BE_CALLBACKPATH` = `/signin-oidc` ;
+   autre valeur → WARN `[AUTH_CALLBACK_NON_CANONICAL]` (Tech Lead arbitre,
+   ADR si volontaire).
+7. **§4.5.quart Ports** (load-bearing) : après création des `.csproj`, écrire
+   `Properties/launchSettings.json` avec `applicationUrl` sur
+   `FrontendLocalPort` / `BackendLocalPort` du `## Project Config` (gabarit :
+   sous-doc §4.5.quart). Bloquant : ne jamais laisser les ports par défaut
+   du template `dotnet new` (5226/5014/7149/7157).
 
 ---
 
@@ -476,22 +419,15 @@ Lire `db_config["DatabaseType"]` (STEP 2.ter) :
 Read @.sdd/docs/arch/phase-b-db-scaffolding.md
 ```
 
-Le sous-doc contient :
-- STEP 8  : composition connection string en RAM (cross-stack, jamais persistée)
-- STEP 8.5 : **migration Flyway sanctionnée** (conditionnel) — si le sentinel
-  `workspace/.sys/.state/flyway-migrate-requested.flag` posé par
-  l'orchestrateur (FEAT nommée « Flyway ») est présent, exécuter `flyway
-  migrate` PUIS forcer ré-introspection + re-scaffold. Seule dérogation à
-  « DB READ-ONLY » — `library-and-stack.md §C.6`
-- STEP 9  : introspection schéma READ-ONLY (information_schema)
-- STEP 10 : écriture `workspace/db/{schema.json, schema.md, schema.diff.md}` + versioning diff léger
-- STEP 11 : scaffolding Database-First via outil canonique du stack backend (EF Core / Prisma / sqlacodegen / hibernate-tools), filtres tables, préservation customs, erreurs
+Le sous-doc contient STEP 8 (connection string en RAM, jamais persistée),
+STEP 8.5 (migration Flyway sanctionnée — **exécuté seulement si** le sentinel
+`workspace/.sys/.state/flyway-migrate-requested.flag` est présent), STEP 9
+(introspection READ-ONLY), STEP 10 (`workspace/db/{schema.json, schema.md,
+schema.diff.md}`), STEP 11 (scaffolding Database-First, filtres, customs,
+erreurs).
 
 À l'issue de la Phase B, mémoriser `DB_RESULT = { tables: N, columns: N,
 fks: N, entities: N }` pour le récap STEP 13.
-
-**Token économisé** : ~160 LOC (~6 KB) skipped quand backend-only sans DB
-(`DatabaseType: none`), gain direct sur ~30 % des projets selon profile.
 
 ---
 
@@ -499,9 +435,8 @@ fks: N, entities: N }` pour le récap STEP 13.
 
 ## STEP 12 — Écrire un `CLAUDE.md` PAR PROJET
 
-Un `CLAUDE.md` par projet (auto-loading Claude Code, isolation par
-famille). Bénéfice : -30-40 % tokens + isolation cognitive dev-backend
-/ dev-frontend.
+Un `CLAUDE.md` par projet (auto-loading, isolation par famille
+dev-backend / dev-frontend).
 
 > **Sous-doc détaillé** : `@.sdd/docs/arch/phase-c-claude-md-generation.md` §12.1
 > (frontmatter), §12.2 (templates + procédure ligne par ligne),
@@ -510,20 +445,19 @@ famille). Bénéfice : -30-40 % tokens + isolation cognitive dev-backend
 
 ### Résumé opérationnel
 
-1. **3 cibles** : `{BackendName}/CLAUDE.md`, `{AppName}/CLAUDE.md`, et
-   `{LibName}/CLAUDE.md` si défini — chacun depuis son template
+Read le sous-doc **si** : templates à substituer ligne par ligne (premier
+`/arch-init`), calcul du `stack-md-hash` (§12.3), ou purge BREAKING CHANGES à
+arbitrer (§12.5). Points clés :
+1. **3 cibles** : `{BackendName}/CLAUDE.md`, `{AppName}/CLAUDE.md`,
+   `{LibName}/CLAUDE.md` si défini — templates
    `claude-md-{backend|frontend|shared-lib}.template.md`.
-2. **CI template** : si `CiTemplatesGeneration: true` (défaut) ET
-   frontend actif → écrire `.github/workflows/quality.yml` depuis
+2. **CI template** : `CiTemplatesGeneration: true` (défaut) ET frontend
+   actif → `.github/workflows/quality.yml` depuis
    `ci-quality.github-actions.yml.template` (idempotent).
-3. **Frontmatter** : `generated-by + stack-md-hash + project-type +
-   active-stacks` filtrés par famille.
-4. **Procédure** : Read template → substituer tokens → condenser §1-§8
-   stacks pertinents → Write `create` (écrase).
-5. **Purge BREAKING CHANGES RESOLVED** : conserver si scaffolding Phase B
-   reproduit l'ancien nom (non régression), supprimer sinon.
-6. **Anti-derive** : fichiers dérivatifs (regenérables) — édits humains
-   perdus au re-run.
+3. Frontmatter `generated-by + stack-md-hash + project-type + active-stacks` ;
+   Write `create` (écrase — édits humains perdus au re-run).
+4. **Purge BREAKING CHANGES RESOLVED** : conserver si Phase B reproduit
+   l'ancien nom, supprimer sinon.
 
 ---
 
@@ -540,9 +474,7 @@ cat > workspace/.sys/.state/arch-ready-for-constitutioner.flag <<EOF
 {"feat":null,"ts":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","reason":"phase-D-ready","triggering_command":"arch-init"}
 EOF
 ```
-> `feat: null` car `arch` opère au niveau **projet** (pas FEAT) — un seul
-> projet peut être initié par N FEATs successives. Le `constitutioner`
-> ne consomme pas cette valeur.
+> `feat: null` : `arch` opère au niveau **projet** (pas FEAT).
 ```
 [ARCH] Phase A-C OK — sentinel constitutioner posé. (28%)
 ```
@@ -597,13 +529,12 @@ Applique `@.sdd/rules/output-protocol.md` (label `[ARCH]`, plage `22-32%`).
   création du schéma initial d'un projet **greenfield** (base vide)
   reste permise (scaffolding Database-First read-only).
   - **Exception unique — migration Flyway (`library-and-stack.md §C.6`)** :
-    si le sentinel `workspace/.sys/.state/flyway-migrate-requested.flag`
-    est présent (posé par `/sdd-full`/`/sdd-poc` sur une FEAT nommée « Flyway »),
-    arch exécute `flyway migrate` en Phase B STEP 8.5 (mécanisme sanctionné,
-    idempotent) puis re-scaffolde. C'est le **seul** cas où arch applique une
-    migration. arch n'écrit jamais les scripts `V*__*.sql` (artefacts FEAT) —
-    il invoque le runner. Runner absent → `[INFRA_BLOCKED]` ; migrate KO →
-    `[SCHEMA_MISMATCH]`.
+    sentinel `workspace/.sys/.state/flyway-migrate-requested.flag` présent
+    (posé par `/sdd-full`/`/sdd-poc` sur une FEAT « Flyway ») → `flyway
+    migrate` puis re-scaffold, en Phase B STEP 8.5 (procédure : Read
+    `@.sdd/docs/arch/phase-b-db-scaffolding.md` §STEP 8.5). arch n'écrit
+    jamais les scripts `V*__*.sql`. Runner absent → `[INFRA_BLOCKED]` ;
+    migrate KO → `[SCHEMA_MISMATCH]`.
 - Jamais écrire la connection string dans un fichier du repo
 - Jamais supprimer manuellement entité scaffoldée (`--force` incrémental)
 
@@ -612,14 +543,11 @@ Applique `@.sdd/rules/output-protocol.md` (label `[ARCH]`, plage `22-32%`).
 ## Règles applicables
 
 Substance inlinée dans STEPs 1-12.5. Read on-demand si cas-limite :
-- `@.sdd/rules/ownership.md` (procédure ADR §4)
-- `@.sdd/rules/ownership.md` (matrice ownership)
+- `@.sdd/rules/ownership.md` (procédure ADR §4, matrice ownership)
 - `@.sdd/rules/library-and-stack.md §0` (runtime LTS, CVE)
-- `@.sdd/docs/principles/source-first.md` (discipline MD-before-code, v6.10.5
-  fix CRIT-4) — Read on-demand uniquement si bug récurrent en
-  build_loop : *"quelle source MD a manqué pour que cette erreur ne
-  soit pas évitée nativement ? Patcher cette source AVANT le code."*
-  Le code est une cible, jamais une source.
+- `@.sdd/docs/principles/source-first.md` — Read on-demand uniquement si
+  bug récurrent en build_loop : *"quelle source MD a manqué ? Patcher cette
+  source AVANT le code."* Le code est une cible, jamais une source.
 
 ---
 

@@ -96,7 +96,8 @@ def test_parse_flags_rejects_garbage(raw):
 # --------------------------------------------------------------------------- #
 
 _FAMILY_BY_STEP = {"verify-build": ("build",), "verify-tests": ("tests", "coverage"),
-                   "record-spec": ("spec_compliance",), "record-readiness": ("readiness",)}
+                   "record-spec": ("spec_compliance",), "record-security": ("security",),
+                   "record-readiness": ("readiness",)}
 
 
 def test_nominal_loop_reaches_done(tmp_path, monkeypatch):
@@ -125,7 +126,8 @@ def test_nominal_loop_reaches_done(tmp_path, monkeypatch):
         else:  # spec-book
             P.record_step(root, "run-1", P.SPEC_BOOK_STEP, "pass")
     assert seen == ["feat-validate", "dev-run", "verify-build", "doc-refresh", "qa-generate",
-                    "verify-tests", "auditors", "spec-postdev", "record-spec", "sdd-review",
+                    "verify-tests", "auditors", "spec-postdev", "record-spec",
+                    "record-security", "sdd-review",
                     "record-readiness", "spec-book", "done"]
     phases = P.read_db_state(root, 1, "run-1")["phases"]
     assert phases["us_generate"]["status"] == "skip"  # US présentes → skip auto
@@ -272,6 +274,8 @@ def test_qamode_off_skips_qa(tmp_path, monkeypatch):
 # --------------------------------------------------------------------------- #
 
 def test_cli_record_and_next_action(tmp_path, monkeypatch, capsys):
+    from sdd_lib import phase_guard
+    monkeypatch.setattr(phase_guard, "readiness_decision", lambda feat_n, root=None: "GO")
     root = _repo(tmp_path, monkeypatch)
     _new_run(root)
     rc = P.main(["record", "--feat", "1", "--root", str(root), "--phase", "readiness",
@@ -283,6 +287,35 @@ def test_cli_record_and_next_action(tmp_path, monkeypatch, capsys):
     assert rc == 0
     out = json.loads(capsys.readouterr().out)
     assert out["skill"] == "/dev-run" and out["run_id"] == "run-1"
+
+
+def test_cli_record_go_refused_when_rerun_readiness_is_nogo(tmp_path, monkeypatch, capsys):
+    """[STATE_FORGERY_BLOCKED] : `record --verdict GO` est refusé si la
+    readiness ré-exécutée rend NO-GO — rien n'est écrit dans run_phases."""
+    from sdd_lib import phase_guard
+    monkeypatch.setattr(phase_guard, "readiness_decision", lambda feat_n, root=None: "NO-GO")
+    root = _repo(tmp_path, monkeypatch)
+    _new_run(root)
+    rc = P.main(["record", "--feat", "1", "--root", str(root), "--phase", "readiness",
+                 "--verdict", "GO"])
+    assert rc == 1
+    assert "[STATE_FORGERY_BLOCKED]" in capsys.readouterr().err
+    assert "readiness" not in P.read_db_state(root, 1, "run-1")["phases"]
+
+
+def test_cli_record_nogo_verdict_still_recorded_as_fail(tmp_path, monkeypatch):
+    """Un verdict NO-GO (statut fail) ne débloque rien : accepté sans ré-exécution."""
+    from sdd_lib import phase_guard
+
+    def _boom(feat_n, root=None):
+        raise AssertionError("readiness ne doit pas être ré-exécutée pour un fail")
+    monkeypatch.setattr(phase_guard, "readiness_decision", _boom)
+    root = _repo(tmp_path, monkeypatch)
+    _new_run(root)
+    rc = P.main(["record", "--feat", "1", "--root", str(root), "--phase", "readiness",
+                 "--verdict", "NO-GO"])
+    assert rc == 0
+    assert P.read_db_state(root, 1, "run-1")["phases"]["readiness"]["status"] == "fail"
 
 
 def test_cli_record_without_run_fails(tmp_path, monkeypatch):

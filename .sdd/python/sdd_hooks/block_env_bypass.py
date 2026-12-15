@@ -20,8 +20,9 @@ Ce que ce hook protège (audit sécurité 2026-11, docstring corrigé) :
 
   Il n'existe PAS de règle `permissions.deny` correspondante dans
   `.claude/settings.json` (l'ancien docstring en citait) : ce hook est la
-  seule barrière, et elle est heuristique (regex sur la ligne de commande,
-  pas d'interprétation shell).
+  seule barrière, et elle est heuristique (regex sur la ligne de commande ;
+  depuis le 2026-12-11, appliquée AUSSI à chaque sous-commande dépliée par
+  `sdd_lib/shell_parse.py` — pas un interpréteur shell pour autant).
 
 Formes détectées (insensible à la casse, après normalisation des quotes et
 backslashes — `SDD_ALLOW_UNTESTED_COMB"O"=1` est vu comme
@@ -42,10 +43,19 @@ backslashes — `SDD_ALLOW_UNTESTED_COMB"O"=1` est vu comme
     assumée : un message de commit en heredoc qui documente
     `SDD_ALLOW_X=1` est refusé — utiliser `git commit -F fichier`.
 
-Contournements connus (non couverts, heuristique) : construction du nom par
-concaténation dynamique (`"SDD_AL""LOW"` dans un langage tiers, base64,
-`chr()`), script écrit sur disque puis exécuté, variables positionnées par
-un outil externe.
+Dépliage (2026-12-11, `sdd_lib.shell_parse`, additif) : les regex ci-dessus
+sont aussi appliquées à chaque sous-commande — segments `;` `&&` `||` `|`
+saut de ligne, `bash|sh|zsh -c '…'`, `cmd /c …`, `powershell|pwsh -Command …`,
+`-EncodedCommand <base64 UTF-16LE>` DÉCODÉ, `$(…)`, backticks, `eval`, `iex`,
+`echo '…' | sh`, `bash <<< '…'` — et à leur forme normalisée : ANSI-C
+`export $'SDD_ALLOW_\\x46ORCE'=1`, caret cmd `set SDD_AL^LOW_X=1`.
+
+Contournements connus (non couverts, heuristique) : nom construit à
+l'exécution (`"SDD_AL""LOW"` concaténé dans un langage tiers, `chr()`,
+`$(echo … | base64 -d)`, variable `$x` dont la valeur n'est connue qu'à
+l'exécution), script écrit sur disque puis exécuté, variables positionnées
+par un outil externe, imbrication plus profonde que 4 niveaux (la commande
+brute reste alors seule analysée par les regex).
 
 Exit codes : 0 = ALLOW, 2 = DENY. Tout refus est journalisé
 (`workspace/.sys/.audit/env-bypass.jsonl`, valeurs de secrets masquées).
@@ -206,26 +216,48 @@ def _normalize(cmd: str) -> str:
     return re.sub(r"[\"'`\\]", "", cmd)
 
 
+def _scan_text(text: str) -> str | None:
+    for rx in _BYPASS_REGEXES:
+        m = rx.search(text)
+        if m:
+            return m.group(0)[:120]
+    if _INLINE_INTERP_RE.search(text):
+        m = _DICT_KEY_RE.search(text)
+        if m:
+            return m.group(0).strip()[:120]
+    m = _VALUE_IS_NAME_RE.search(text)
+    if m and _SETTER_KEYWORD_RE.search(text):
+        return m.group(0)[:120]
+    return None
+
+
 def _matches_bypass(cmd: str) -> str | None:
     """Return the matching excerpt (for logging) or None if clean.
 
-    Scan sur la commande brute ET sur sa forme normalisée. Les corps de
-    heredoc ne sont plus retirés (audit 2026-11 — bash les exécute).
+    Scan sur la commande brute ET sur sa forme normalisée (comportement
+    historique), PUIS — en plus, jamais à la place — sur chaque sous-commande
+    de `sdd_lib.shell_parse.expand_nested` (segments, `bash -c`, `cmd /c`,
+    `pwsh -Command`, `-EncodedCommand` décodé, `$(…)`, backticks, `eval`,
+    `echo … | sh`…) et sa forme `shell_parse.normalize` (`$'…'` décodé,
+    échappements `^` cmd et `` ` `` PowerShell retirés). Les corps de heredoc
+    ne sont plus retirés (audit 2026-11 — bash les exécute).
     """
     if not cmd:
         return None
     for text in (cmd, _normalize(cmd)):
-        for rx in _BYPASS_REGEXES:
-            m = rx.search(text)
-            if m:
-                return m.group(0)[:120]
-        if _INLINE_INTERP_RE.search(text):
-            m = _DICT_KEY_RE.search(text)
-            if m:
-                return m.group(0).strip()[:120]
-        m = _VALUE_IS_NAME_RE.search(text)
-        if m and _SETTER_KEYWORD_RE.search(text):
-            return m.group(0)[:120]
+        hit = _scan_text(text)
+        if hit:
+            return hit
+    try:
+        from sdd_lib.shell_parse import expand_nested, normalize
+        subs = expand_nested(cmd)
+    except Exception:  # noqa: BLE001 — l'analyse brute ci-dessus reste acquise
+        return None
+    for sub in subs:
+        for text in (sub, normalize(sub)):
+            hit = _scan_text(text)
+            if hit:
+                return hit
     return None
 
 

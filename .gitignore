@@ -58,9 +58,9 @@
 # du projet client, des chemins locaux et des réglages propres au poste. Il reste
 # la SSoT de configuration du projet, mais en local uniquement.
 # ⚠️ stack.md peut porter DB_PASSWORD / AUTH_JWT_SECRET / SMTP_PASSWORD EN CLAIR
-# (cf. `sdd_hooks/preflight_secret_scan.py`). Étant VERSIONNÉ : n'y écrire que des
-# placeholders `${VAR}` ou des valeurs non sensibles — tout secret réel écrit ici
-# part sur origin et doit être considéré comme compromis.
+# (cf. `sdd_hooks/preflight_secret_scan.py`) : c'est une raison de plus pour qu'il
+# reste ignoré. Ne PAS ajouter `!workspace/stack/stack.md` (verrouillé par
+# test_generated_project_gitignore_template.py). Préférer des placeholders `${VAR}`.
 #
 # ⚠️ La ré-inclusion porte sur le FICHIER, jamais sur le RÉPERTOIRE (audit
 # 2026-08-31, PR #2) : `!workspace/stack/**` ré-incluait tout le répertoire, donc

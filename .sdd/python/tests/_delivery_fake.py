@@ -18,12 +18,12 @@ import types
 from dataclasses import dataclass, field
 
 REQUIREMENTS: dict[str, tuple[str, ...]] = {
-    "sdd-full": ("build", "tests", "coverage", "spec_compliance", "readiness"),
+    "sdd-full": ("build", "tests", "coverage", "spec_compliance", "security", "readiness"),
     "dev-run": ("build", "readiness"),
     "sdd-poc": ("build",),
     "sdd-deploy": ("build",),
     "qa-generate": ("build", "tests", "coverage"),
-    "sdd-review": ("build", "spec_compliance"),
+    "sdd-review": ("build", "spec_compliance", "security"),
 }
 
 

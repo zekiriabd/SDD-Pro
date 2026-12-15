@@ -474,6 +474,12 @@ scripts:
   scan_snapshot_secrets:                       # db-reverse — scan des secrets hardcodés dans .sys/proc-snapshot/ ([REVERSE_SECRETS_DETECTED], informational)
     path: .sdd/python/sdd_reverse_scripts/scan_snapshot_secrets.py
     cli: python .sdd/python/sdd_reverse_scripts/scan_snapshot_secrets.py --project DB [--workspace DIR] [--json] [--exit-on-found]
+  injection_scan:                              # anti-injection 2026-12-11 — [REVERSE_PROMPT_INJECTION_SUSPECTED], appelé par reverse_inventory.py + db_context_build.py
+    path: .sdd/python/sdd_reverse/injection_scan.py
+    cli: python .sdd/python/sdd_reverse/injection_scan.py (--project workspace/old/{P} | PATH...) [--out-dir DIR] [--json] [--exit-on-found]
+  reverse_agent_helpers:                       # 2026-12-11 — remplace les `python -c` des agents 3a/UI (refusés par confine_reverse_agents)
+    path: .sdd/python/sdd_reverse_scripts/reverse_agent_helpers.py
+    cli: python .sdd/python/sdd_reverse_scripts/reverse_agent_helpers.py (lock-acquire --lock P --owner ID [--ttl N] | lock-release --lock P --owner ID | ui-palette --project P | ui-parse --template F)
 
 
 # Invariants reverse (V2 — to be hoisted in INVARIANTS.reverse.yml)

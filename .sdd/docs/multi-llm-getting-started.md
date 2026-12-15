@@ -59,7 +59,7 @@ sur un projet non critique (POC) — cf. §7.
 
 ## 3. Configuration `stack.md`
 
-Le fichier `workspace/stack/stack.md` (SSoT projet, versionné — pas de secret réel)
+Le fichier `workspace/stack/stack.md` (SSoT projet, local et non versionné — placeholders `${VAR}` recommandés pour les secrets)
 pilote les 2 axes.
 Exemple minimal pour un projet Gemini :
 

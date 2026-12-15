@@ -23,6 +23,14 @@ settings.json matcher.
 Output : JSON sur stdout avec `hookSpecificOutput.additionalContext`,
 format Claude Code SessionStart hook (cf. docs/hooks-and-protections.md).
 
+**Exception post-compaction (2026-12-11)** : quand le payload SessionStart
+porte `source == "compact"` (et dans ce seul cas), un bloc « État du run
+avant compaction » est ajouté APRÈS la bannière statique. Il reprend
+l'instantané écrit par le hook PreCompact (`sdd_hooks/pre_compact.py`,
+`workspace/.sys/.context/resume-snapshot.md`) s'il a moins de 24 h et décrit
+au moins un run actif ; plafonné à 4 Ko. Le préfixe (bannière) reste
+byte-identique ; `startup|resume|clear` sont inchangés.
+
 Bypass : `SDD_DISABLE_SESSION_START=1` → no-op (texte vide).
 Mode silencieux CI : `CI=1` env var → texte minimal 1L (toujours
 statique, cache-friendly). Évite de polluer les logs CI avec le
@@ -33,6 +41,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -110,12 +119,49 @@ _BANNER_MINIMAL = (
 )
 
 
-def emit() -> dict:
+#: Âge maximal de l'instantané PreCompact réinjecté (secondes).
+_SNAPSHOT_MAX_AGE_S = 24 * 3600
+#: Plafond du bloc ajouté après compaction (octets UTF-8).
+_SNAPSHOT_MAX_BYTES = 4096
+_SNAPSHOT_HEADER = "\n\n---\n\n# État du run avant compaction\n\n"
+
+
+def _compact_snapshot_block(snapshot: Path | None = None) -> str:
+    """Bloc « État du run avant compaction », ou "" (absent, périmé, vide).
+
+    Lu uniquement pour `source == "compact"`. Best-effort : toute erreur
+    → "" (la bannière reste émise).
+    """
+    try:
+        if snapshot is None:
+            from sdd_hooks.pre_compact import snapshot_path
+            snapshot = snapshot_path()
+        if not snapshot.is_file():
+            return ""
+        age = time.time() - snapshot.stat().st_mtime
+        if age < 0 or age > _SNAPSHOT_MAX_AGE_S:
+            return ""
+        text = snapshot.read_text(encoding="utf-8", errors="replace")
+    except (OSError, ImportError, ValueError):
+        return ""
+    first = text.split("\n", 1)[0]
+    if first.startswith("<!-- sdd-resume-snapshot runs=0 "):
+        return ""  # aucun run actif : rien d'utile à réinjecter
+    budget = _SNAPSHOT_MAX_BYTES - len(_SNAPSHOT_HEADER.encode("utf-8"))
+    data = text.encode("utf-8")
+    if len(data) > budget:
+        text = data[:budget].decode("utf-8", errors="ignore")
+    return _SNAPSHOT_HEADER + text.rstrip("\n") + "\n"
+
+
+def emit(source: str | None = None, *, snapshot: Path | None = None) -> dict:
     """Construit le payload JSON SessionStart à émettre.
 
-    100 % déterministe — la sortie ne dépend QUE des env vars
-    `SDD_DISABLE_SESSION_START` et `CI`. Aucune lecture disque, donc le
-    `additionalContext` est byte-identique cross-session → cacheable.
+    Sans `source == "compact"` : 100 % déterministe — la sortie ne dépend
+    QUE des env vars `SDD_DISABLE_SESSION_START` et `CI`. Aucune lecture
+    disque, donc le `additionalContext` est byte-identique cross-session →
+    cacheable. Avec `source == "compact"` : même bannière, suivie du bloc
+    d'instantané PreCompact (cf. `_compact_snapshot_block`).
     """
     if os.environ.get("SDD_DISABLE_SESSION_START", "").lower() in ("1", "true", "yes", "on"):
         # No-op : émettre un context vide (Claude Code ignore)
@@ -123,8 +169,22 @@ def emit() -> dict:
 
     is_ci = os.environ.get("CI", "").lower() in ("1", "true", "yes", "on")
     context = _BANNER_MINIMAL if is_ci else _BANNER_FULL
+    if source == "compact":
+        context = context + _compact_snapshot_block(snapshot)
 
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
+
+
+def _read_source() -> str | None:
+    """`source` du payload SessionStart (startup|resume|clear|compact)."""
+    try:
+        if sys.stdin is None or sys.stdin.isatty():
+            return None
+        from sdd_lib.hook_input import read_hook_input
+        src = read_hook_input().get("source")
+    except Exception:  # noqa: BLE001 — la bannière passe avant tout
+        return None
+    return src if isinstance(src, str) else None
 
 
 def _rotate_audit_logs_best_effort() -> None:
@@ -182,7 +242,7 @@ def main() -> int:
     # a Windows charmap encoding error on the banner emit path.
     _rebuild_claude_facade_best_effort()
     try:
-        result = emit()
+        result = emit(_read_source())
         sys.stdout.write(json.dumps(result, ensure_ascii=False, sort_keys=True))
         sys.stdout.write("\n")
         # Best-effort audit log rotation (throttled, non-blocking).

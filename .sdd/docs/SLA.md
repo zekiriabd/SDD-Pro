@@ -175,13 +175,11 @@ L4 → Engineering directe : sur incident framework Critical (cf. `error-classif
 
 ## 7. Limitations explicites
 
-### 7.1 Harness couvert par l'engagement
+### 7.1 Mono-IDE
 
-L'engagement de service porte **uniquement sur Claude Code** (Anthropic), harness
-de référence sur lequel le pipeline complet est validé. Des façades sont générées
-pour OpenAI Codex, Gemini CLI et Antigravity (cf. `multi-llm-getting-started.md`),
-mais l'orchestration des sous-agents n'y est pas encore câblée : elles restent
-**hors engagement** tant qu'elles ne sont pas validées de bout en bout.
+SDD_Pro v7.0.0 fonctionne **exclusivement avec Claude Code** (Anthropic).
+Pas de support Cursor / Aider / Codex / Gemini. Une roadmap v8 multi-IDE
+est envisageable mais non engagée commercialement.
 
 ### 7.2 Langages
 
@@ -192,7 +190,7 @@ Python 3.12+. **Go, Rust, PHP, Ruby ne sont PAS supportés** (roadmap v8).
 
 SDD_Pro priorise la **discipline anti-derive** (gates bloquants, ownership
 strict, libs catalog). Conséquence : moins de flexibilité créative qu'un
-outil de pair-programming. C'est un choix de positionnement
+pair-programming Cursor / Aider. C'est un choix de positionnement
 assumé — voir `WHY-SDD-PRO.md §4`.
 
 ### 7.4 Coût par FEAT
@@ -224,4 +222,4 @@ combos custom). Contacter l'éditeur pour devis.
 - `@.sdd/docs/validated-combos.md` — détail combos Tier 1 + Tier 2
 - `@.sdd/docs/COMPLIANCE.md` — RGPD, sécurité, audit trail
 - `@.sdd/docs/KNOWN-LIMITATIONS.md` — limites techniques connues
-- `@.sdd/docs/WHY-SDD-PRO.md` — argumentaire CTO / DSI
+- `@.sdd/docs/WHY-SDD-PRO.md` — positionnement vs concurrents

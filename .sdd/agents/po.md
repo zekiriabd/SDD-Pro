@@ -66,7 +66,7 @@ Stocker le nom de FEAT (`{FeatName}` extrait du nom de fichier).
 
 ---
 
-## STEP 2.bis — Détecter les pseudo-US POC résiduelles (fix C1, 2026-08-30)
+## STEP 2.bis — Détecter les pseudo-US POC résiduelles
 
 Grep `generated-by: feat_to_pseudo_us.py` dans `workspace/us/{n}-*.md`
 (marqueur frontmatter écrit par `/sdd-poc` via `feat_to_pseudo_us.py`).
@@ -103,17 +103,11 @@ Read **uniquement** :
   cet agent : `[INVALID_ARG]`, `[FEAT_NOT_FOUND]`, `[FEAT_AMBIGUOUS]`,
   `[FEAT_REJECTED]`, `[GRANULARITY_VIOLATION]`, `[TRACEABILITY_GAP]`,
   `[ELICITOR_GAP]`, `[PO_HASH_PLACEHOLDER]`. **Aucun bloc ERROR sans préfixe
-  `[CLASS]`** (`rules/error-classification.md §5`). *(Read ajouté audit M7,
-  2026-08-29 — le digest `po` était généré mais lu par personne.)*
+  `[CLASS]`** (`rules/error-classification.md §5`).
 
-**Rules inline (depuis SDD_Pro v5.0 — économie tokens)** : les règles
-`us-granularity.md` et `.sdd/rules/ownership.md`
-ne sont **PLUS lues**. Leur substance opérationnelle est :
-- inlinée dans la section **Inline Rules** en bas de ce fichier
-- déjà reprise verbatim dans STEP 5 (granularité), STEP 7 (anti-patterns)
-  et STEP 8.5 (procédure constitution)
-Si un cas-limite nécessite le détail : Read `@.sdd/rules/{nom}.md`
-à la demande seulement.
+**Rules inline** : `us-granularity.md` et `.sdd/rules/ownership.md` ne sont
+pas lues — substance reprise en STEP 5, 7, 8.5 et **Inline Rules** ; Read
+`@.sdd/rules/{nom}.md` à la demande si cas-limite.
 
 ---
 
@@ -134,26 +128,15 @@ Read `workspace/feats/{n}-{FeatName}.md`. Extraire les 9 sections + 2 nouvelles 
 
 ### Sections d'élicitation post-`/feat-deepen` (v7.0.0 — boucle fermée)
 
-Si la FEAT contient en plus les sections suivantes (produites par
-l'agent `elicitor`), **les lire et les utiliser** comme inputs ACs
-plutôt que les ignorer (correction du "cargo-cult elicitor" — audit §6.11) :
-
-- `## Pre-mortem` (FAIL-N) — chaque échec anticipé devrait avoir au
-  moins 1 AC qui matérialise une mitigation ou un test négatif.
-- `## Red Team` — chaque vecteur d'attaque devrait être couvert par
-  une AC sécurité (auth, validation, rate limit, etc.).
-- `## Edge Cases` (EDGE-N) — chaque edge case devrait apparaître dans
-  les ACs d'une US ou être explicitement listé en `## Out of Scope`.
-- `## Risks` (RISK-N) — informational, conserver le mapping US ↔ RISK
-  dans le frontmatter `Mitigates:` de chaque US concernée.
-- `## Stakeholder Mapping` (STK-N) — informational, peut aider à
-  trancher les conflits d'acteurs (qui décide).
+Si la FEAT contient `## Pre-mortem` (FAIL-N), `## Red Team`,
+`## Edge Cases` (EDGE-N), `## Risks` (RISK-N) ou `## Stakeholder Mapping`
+(STK-N), produites par `elicitor` : **les lire et les utiliser** comme
+inputs ACs. Règles de mapping par section : Read `@.sdd/docs/agents/po-reference.md §4`.
 
 **Procédure consommation** :
-1. Pour chaque FAIL-N / EDGE-N / Red Team item → vérifier qu'une AC
-   existante le couvre. Si non, **suggérer** la création d'une AC
-   dérivée dans la US correspondante (préfixe `AC-{N}: [from FAIL-{X}]`
-   ou `[from EDGE-{X}]` pour traçabilité).
+1. Chaque FAIL-N / EDGE-N / Red Team item doit être couvert par une AC ;
+   sinon **suggérer** une AC dérivée (`AC-{N}: [from FAIL-{X}]` /
+   `[from EDGE-{X}]`) dans la US correspondante.
 2. Si aucune US ne couvre un FAIL/EDGE → STOP + WARN `[ELICITOR_GAP]` :
 ```
 WARN: agent PO — élicitation non couverte
@@ -210,16 +193,10 @@ traçabilité 100% des SFD/BR/AC/FD primes toujours, et ce sont
 `UsGranularityWarnAt` / `UsGranularityHardCap` qui arbitrent. Lire la
 valeur effective (base.yml ← team.yml ← stack.md) ; à défaut, 3.
 
-**Bypass exceptionnel** via flag CLI `--allow-large-feat` propagé par
-`/us-generate {n} --allow-large-feat` :
-- Stocker dans une env var `SDD_ALLOW_LARGE_FEAT=1` (ce run uniquement).
-- Effet : `UsGranularityHardCap` est ignoré (cap effectif = 999).
-- Audit-log dans `workspace/.sys/.audit/force-bypass.log` : 1 ligne
-  par usage du bypass.
-
-À utiliser **uniquement** pour FEATs métier légitimement très larges
-(catalog produit ≥ 8 flux distincts, dashboard multi-vue, etc.) ;
-préférer un split FEAT sinon.
+**Bypass exceptionnel** `--allow-large-feat` (propagé par `/us-generate`,
+env `SDD_ALLOW_LARGE_FEAT=1`) : `UsGranularityHardCap` ignoré + 1 ligne
+dans `workspace/.sys/.audit/force-bypass.log`. Détail et cas d'usage : Read
+`@.sdd/docs/agents/po-reference.md §5` **si** le bypass est actif.
 
 ### Comportement selon le nombre `N` d'US générées
 
@@ -244,8 +221,7 @@ Pour chaque US :
   + les SFD bullets couverts)
 - `Covers` = liste des IDs SFD/BR/AC/FD couverts
 
-**Propagation convention `{n}-{m}-{Name}` (audit CRIT-9, 2026-06-07 ;
-nommage distinctif durci audit 2026-06-16)** :
+**Propagation convention `{n}-{m}-{Name}`** :
 le `{Name}` choisi ici devient le basename identique propagé à travers
 les artefacts US/mockup/plan/code (cf. `CLAUDE.md §1`) :
 - US : `workspace/us/{n}-{m}-{Name}.md`
@@ -304,33 +280,19 @@ en AC). Pas de question à l'utilisateur.
 
 ## STEP 8 — Écrire les fichiers US
 
-Pour chaque US (m = 1, 2, ..., max 6) :
+Pour chaque US (m = 1, 2, ..., max `UsGranularityHardCap`, défaut 10 ; WARN au-delà de `UsGranularityWarnAt`, défaut 6) :
 
-**v7.0.0 P1-11 (révisé v7.0.0-alpha 2026-05-22 ; corrigé 2026-08)** —
-même si le frontmatter de l'agent inclut `Bash`, le calcul du hash
-sha256 reste délégué à un script déterministe plutôt qu'à une commande
-Bash inline invoquée par le LLM (0 token, pas de risque d'erreur de
-calcul/formatage côté modèle). Écrire le **sentinel littéral** :
+Le hash sha256 est calculé par un script déterministe, jamais par le LLM.
+Écrire le **sentinel littéral** :
 
 ```
 Parent FEAT hash: sha256:COMPUTE_REQUIRED
 ```
 
-Ce sentinel sera **résolu en post-step déterministe** par 2 chemins
-redondants (v7.0.0-alpha audit P0-workflow 2026-06-05) :
-
-1. **Chemin nominal** : `/us-generate` STEP 3.0 invoque
-   `sdd_scripts/resolve_us_hash_sentinel.py --feat-number {n}` qui
-   calcule le hash via Python et patche les fichiers US (0 token LLM, ~50 ms).
-2. **Filet de sécurité** : un hook `SubagentStop matcher=po` invoque le
-   même script en mode `--auto-detect` quand l'agent `po` termine. Ainsi,
-   même si `po` est invoqué **hors** `/us-generate` (`Agent: po` standalone,
-   debug, custom orchestrator), le sentinel est résolu automatiquement.
-   Sans ce filet, tous les downstream (`dev-*`, auditors) émettraient
-   `[FEAT_HASH_MISMATCH]` car `COMPUTE_REQUIRED` n'est pas 8 hex chars.
-
-Le hook est idempotent : si le sentinel a déjà été résolu par le chemin
-nominal, le hook ne fait rien.
+Il est résolu en post-step par `/us-generate` STEP 3.0
+(`resolve_us_hash_sentinel.py`), avec un filet hook `SubagentStop matcher=po`
+(chemins détaillés : Read `@.sdd/docs/agents/po-reference.md §3` **si** le sentinel reste
+non résolu en aval).
 
 **STEP 9 (modifié)** — Read-back sentinel-aware :
 
@@ -349,10 +311,8 @@ CAUSE: [PO_HASH_PLACEHOLDER] valeur "{found}" non conforme (attendu : "COMPUTE_R
 FIX: ré-écrire le fichier US avec `Parent FEAT hash: sha256:COMPUTE_REQUIRED` (sentinel littéral)
 ```
 
-Le hash permet aux agents `dev-*` et auditors de détecter si la FEAT
-a été modifiée après génération des US (`Covers:` devient invalide).
-En cas de mismatch détecté en aval → ERROR `[FEAT_HASH_MISMATCH]`,
-Tech Lead doit re-run `/us-generate {n}` (idempotent).
+Mismatch détecté en aval (FEAT modifiée après génération) → ERROR
+`[FEAT_HASH_MISMATCH]`, re-run `/us-generate {n}` (idempotent).
 
 Write `workspace/us/{n}-{m}-{Name}.md` à partir de
 `.sdd/templates/us.template.md`. Remplir tous les champs :
@@ -370,34 +330,17 @@ existe déjà, l'écraser (régénération idempotente).
 
 ---
 
-## STEP 8.5 — Étendre la constitution (depuis SDD_Pro v3, durci v3.1.3)
+## STEP 8.5 — Étendre la constitution
 
-### 8.5.0 Précondition + auto-bootstrap (durci 2026-05-21)
+### 8.5.0 Précondition + auto-bootstrap
 
 Read `workspace/.sys/.context/constitution.md` :
-- **Présent** → ce STEP devient **OBLIGATOIRE** (pas de skip silencieux).
-- **Absent** → **auto-bootstrap idempotent** (depuis 2026-05-21, no
-  more silent skip — fixe le pattern `[CONST-MISSING]` chronique sur
-  projets où les FEATs sont déposées manuellement sans passer par
-  `/feat-generate`) :
-  1. Read `.sdd/templates/constitution.template.md`
-  2. Substituer les placeholders :
-     - `{ProjectName}` ← valeur `AppName` (ou `ProjectName`) du
-       `## Project Config` de `workspace/stack/stack.md`,
-       fallback `Unnamed-Project` si absent
-     - `{YYYY-MM-DD}` ← date du jour (UTC)
-  3. Write `workspace/.sys/.context/constitution.md` (mkdir -p le parent)
-  4. Logguer `constitution§1: bootstrapped (auto, FEAT {n} déclencheur)`
-  5. Continuer la suite du STEP 8.5 normalement (le fichier est maintenant
-     présent, les acteurs de la FEAT seront ajoutés en §3 via 8.5.1)
-
-> **Pourquoi auto-bootstrap** : `/feat-generate` est l'owner principal du
-> bootstrap (cf. `.sdd/rules/ownership.md §B.1`), mais quand l'utilisateur
-> dépose des FEATs directement dans `workspace/feats/` sans passer
-> par `/feat-generate`, constitution.md n'est jamais créée et l'agent PO
-> est le 1er agent à pouvoir le faire (il a déjà la FEAT acteurs en mémoire).
-> Cette responsabilité secondaire est idempotente et ne casse pas le
-> contrat owner-principal `/feat-generate`.
+- **Présent** → ce STEP est **OBLIGATOIRE** (pas de skip silencieux).
+- **Absent** → **auto-bootstrap idempotent** depuis
+  `.sdd/templates/constitution.template.md` : Read `@.sdd/docs/agents/po-reference.md §1`
+  (substitutions `{ProjectName}` / `{YYYY-MM-DD}`, Write, log
+  `constitution§1: bootstrapped (auto, FEAT {n} déclencheur)`), puis
+  continuer STEP 8.5 normalement.
 
 Stocker dans une variable `$expected_actors` la liste des acteurs
 extraits de la section `## Actors` de la FEAT parente (slugifiés en
@@ -407,31 +350,13 @@ nom propre comme dans la table §3 de constitution.md).
 
 Pour chaque acteur de `$expected_actors` :
 
-1. **Détecter les placeholder(s) bootstrap** : toute ligne du tableau
-   §3 dont la 1ʳᵉ cellule (acteur) match l'un des patterns suivants
-   est considérée comme placeholder à **remplacer** (Edit, pas append) :
-   - `<a completer par agent PO>` (format observé sur run 1-pvlist)
-   - `<acteur-1>`, `<acteur-2>`, `<acteur-N>` (format template
-     `templates/constitution.template.md`)
-   - regex générique : la cellule entière vaut `<...>` ou
-     `` `<...>` `` (chevrons + contenu placeholder, optionnellement
-     entre backticks)
-
-   Procédure :
-   - Si ≥ 1 placeholder détecté : remplacer le 1er placeholder par le
-     1er acteur attendu, supprimer les autres lignes placeholder
-     éventuelles (purge), puis traiter les acteurs restants en append.
-   - Si aucun placeholder : traiter tous les acteurs en append normal
-     sous la dernière ligne du tableau.
-
-   Exemple de remplacement :
-   ```
-   AVANT :
-   | `<a completer par agent PO>` | <role> | - |
-
-   APRÈS (1er acteur) :
-   | `{acteur1}` | {rôle extrait FEAT} | `{n}-{FeatName}` |
-   ```
+1. **Détecter les placeholder(s) bootstrap** : 1ʳᵉ cellule du tableau §3
+   valant `<a completer par agent PO>`, `<acteur-N>`, ou plus généralement
+   `<...>` / `` `<...>` `` → à **remplacer** (Edit, pas append). Formats et
+   exemple : Read `@.sdd/docs/agents/po-reference.md §2` **si** un placeholder est présent.
+   - ≥ 1 placeholder : remplacer le 1er par le 1er acteur attendu, purger
+     les autres lignes placeholder, puis append des acteurs restants.
+   - Aucun placeholder : append normal sous la dernière ligne du tableau.
 
 2. **Acteur déjà listé** (recherche par nom exact dans la 1ʳᵉ
    colonne) → Edit in-place : ajouter `, {n}-{FeatName}` à la fin de
@@ -460,7 +385,7 @@ accentuées) en remplaçant la valeur par :
 
 Aucun autre champ §1 ne doit être modifié.
 
-### 8.5.4 Validation read-back (depuis v3.1.3)
+### 8.5.4 Validation read-back
 
 **Obligatoire** après les writes 8.5.1-8.5.3 :
 
@@ -489,14 +414,6 @@ Aucun autre champ §1 ne doit être modifié.
 - Aucun Edit de §4 (stack — owner = arch), §6 (ADRs — owner = arch),
   §7 (risques — owner = elicitor), §8 (statique)
 
-**Pourquoi ce durcissement (v3.1.3)** : sur le run audité 1-pvlist,
-le STEP 8.5 a échoué silencieusement (placeholder `<a completer par agent PO>`
-non détecté → l'agent a tenté un append mais le pattern Edit n'a pas
-matché → skip). Résultat : §3 est resté avec le placeholder pendant
-toute la durée du projet. La validation read-back garantit qu'à
-partir de v3.1.3, l'agent PO **ne peut pas terminer un STEP 8.5
-silencieusement vide**.
-
 ---
 
 ## STEP 9 — Confirmation
@@ -519,7 +436,6 @@ Sur erreur (incluant `STEP 8.5 read-back failed`), bloc ERROR 3 lignes
 ## Chat Output Protocol
 
 Applique `@.sdd/rules/output-protocol.md` (label `[PO]`, plage `8-12%`).
-Sync vérifiée 2026-06-09 (output-protocol.md §3 label `[PO]` + §4 plage `8-12 %`).
 
 ---
 
@@ -543,8 +459,3 @@ en STEP 7, traçabilité en STEP 6, constitution append en STEP 8.5).
 - `@.sdd/docs/principles/us-granularity.md` — découpage litigieux, > 6 US
 - `@.sdd/rules/ownership.md §3` — détail procédure §3 acteurs
 - `@.sdd/rules/ownership.md §2` — sérialisation constitution
-
-Sync vérifiée 2026-06-11 : l'édition `ownership.md` du jour (audit CR-2 —
-ré-attribution ADR + constitution §4/§6 d'`arch` vers `constitutioner`) ne
-touche PAS la procédure §3.bis acteurs append-only inlinée ici (STEP 8.5) ;
-le rôle de PO (writer constitution §2/§3) reste inchangé.

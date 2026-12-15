@@ -55,6 +55,8 @@ from sdd_lib.paths import workspace_root, iso_now_ms as iso_now, repo_root  # no
 from sdd_lib.stderr import warn  # noqa: E402
 from sdd_lib.exit_codes import FAIL_FAST, SUCCESS  # noqa: E402
 from sdd_lib.delivery_wiring import gate_run_close  # noqa: E402
+from sdd_lib.phase_guard import GUARDED_PHASE as PHASE_GUARD_PHASE  # noqa: E402
+from sdd_lib.phase_guard import check_cli_phase_write  # noqa: E402
 
 #: Exit code d'une clôture en succès rétrogradée par le gate de livraison.
 DELIVERY_BLOCKED_EXIT = 2
@@ -269,6 +271,23 @@ def action_set_phase(args: argparse.Namespace) -> int:
     args.phase = phase_name
 
     ensure_initialized()
+    # Garde anti-falsification (2026-12-11, [STATE_FORGERY_BLOCKED]) : un
+    # statut readiness débloquant (pass/warn/skip) n'est écrit via la CLI que
+    # s'il correspond à la readiness ré-exécutée. Lecture du run AVANT toute
+    # écriture (feat_n nécessaire à la ré-exécution).
+    if args.phase == PHASE_GUARD_PHASE:
+        with connect() as conn:
+            guard_row = get_run(conn, args.run_id)
+        if guard_row is None:
+            warn(f"Unknown runId: {args.run_id}")
+            return FAIL_FAST
+        refusal = check_cli_phase_write(
+            feat_n=guard_row["feat_n"], phase=args.phase, status=args.status,
+            source="sdd_state.py set-phase",
+        )
+        if refusal is not None:
+            sys.stderr.write(refusal + "\n")
+            return FAIL_FAST
     now = iso_now()
     payload = parse_payload(args.payload_json)
     # Gate de livraison (2026-11-07) : la phase finale clôt le run ; un

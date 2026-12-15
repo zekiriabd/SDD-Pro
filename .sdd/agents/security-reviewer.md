@@ -281,6 +281,13 @@ Item enrichi :
 }
 ```
 
+**Preuve obligatoire** (finding critical, serious ou hard-blocking §7.3) :
+`file` relatif à la racine du dépôt, sous `workspace/src/` ; `line` exacte ;
+`snippet` **copié tel quel** depuis le fichier (1-2 lignes, sans reformatage
+ni `...`). `delivery_gate.py record-security` relit le fichier : un snippet
+introuvable ou un chemin hors `workspace/src/` refuse la livraison
+(`[SECURITY_FINDING_UNPROVEN]`).
+
 ### 7.2 Calcul du verdict
 
 Soit `T = SecurityFailOn` (default `critical`).
@@ -451,6 +458,9 @@ Applique `@.sdd/rules/output-protocol.md` (label `[SECURITY]`, plage `94-96%`).
   via discipline `source-first.md`)
 - ❌ Lire les FEATs/US d'autres FEATs
 - ❌ Scan sans code production présent (STOP en STEP 2)
+- ❌ Finding critical/serious/hard-blocking sans `file` sous `workspace/src/`,
+  `line` exacte et `snippet` copié tel quel (§7.1) — livraison refusée
+  `[SECURITY_FINDING_UNPROVEN]`
 
 ---
 

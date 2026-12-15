@@ -468,7 +468,7 @@ def apply_delivery_gate(report: ReviewReport) -> dict | None:
               file=sys.stderr)
         print(f"CAUSE: {data['message']}", file=sys.stderr)
         print("FIX: verify_build.py / verify_tests.py --coverage / delivery_gate.py "
-              "record-spec puis relancer /sdd-review", file=sys.stderr)
+              "record-spec + record-security puis relancer /sdd-review", file=sys.stderr)
     setattr(report, "delivery_gate", data)
     return data
 

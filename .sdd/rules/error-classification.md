@@ -33,10 +33,10 @@ et inlinés dans les agents (po, dev-*, qa).
 
 > **Note granularité (Sprint 2.4 audit 2026-06-07 ; recount CTO audit
 > 2026-06-07 ; clarification méthodologique audit consolidé 2026-06-07 ;
-réciprocité émetteurs↔taxonomie audit 2026-06-12 ; ajout `[DB_STRUCTURE_CHANGE_FORBIDDEN]` audit 2026-06-13 ; ajout `[PRICING_UNKNOWN]` + `[SECRET_PROVIDER_LEAK_RISK]` audit R2/R5 2026-07-26 ; ajout `[AUDITOR_RUNTIME_ERROR]` + `[PACK_UNUSABLE]` audit M6 2026-08-30 ; ajout de 9 classes hooks/spawn/config/lock audit 2026-11-06 ; ajout `[DELIVERY_GATE_BLOCKED]` gate de livraison par preuves 2026-11-07 ; ajout `[REVIEWER_CONFINEMENT_VIOLATION]` confinement des reviewers 2026-11-07)** : **204 classes** recensées dans ce fichier (202 actives + 2 dépréciées).
+réciprocité émetteurs↔taxonomie audit 2026-06-12 ; ajout `[DB_STRUCTURE_CHANGE_FORBIDDEN]` audit 2026-06-13 ; ajout `[PRICING_UNKNOWN]` + `[SECRET_PROVIDER_LEAK_RISK]` audit R2/R5 2026-07-26 ; ajout `[AUDITOR_RUNTIME_ERROR]` + `[PACK_UNUSABLE]` audit M6 2026-08-30 ; ajout de 9 classes hooks/spawn/config/lock audit 2026-11-06 ; ajout `[DELIVERY_GATE_BLOCKED]` gate de livraison par preuves 2026-11-07 ; ajout `[REVIEWER_CONFINEMENT_VIOLATION]` confinement des reviewers 2026-11-07 ; ajout `[STATE_FORGERY_BLOCKED]` anti-falsification de console.db 2026-12-11 ; ajout `[SECURITY_RED]` + `[SECURITY_FINDING_UNPROVEN]` revue sécurité bloquante et prouvée 2026-12-11 ; ajout `[SECURITY_FINDING_REFUTED]` contre-vérification adversariale 2026-12-11)** : **209 classes** recensées dans ce fichier (206 actives + 2 dépréciées).
 >
 > **Source de vérité** : somme déterministe de la colonne "Classes" du
-> quick-ref §0 ci-dessous (`9+27+15+5+7+3+12+4+11+12+23+16+9+44+6+1 = 204`).
+> quick-ref §0 ci-dessous (`9+27+15+5+7+3+12+4+11+12+26+16+9+46+6+1 = 209`).
 > Ce nombre est utilisé dans toute communication commerciale (CLAUDE.md,
 > WHY-SDD-PRO.md, getting-started.md, README.md) et enforcé par le test
 > `tests/test_error_classification_count.py` (gate CI : tout drift entre
@@ -80,7 +80,7 @@ réciprocité émetteurs↔taxonomie audit 2026-06-12 ; ajout `[DB_STRUCTURE_CHA
 
 ---
 
-## 0. Quick reference — 16 familles (204 classes)
+## 0. Quick reference — 16 familles (209 classes)
 
 | # | Famille | Classes | Émetteur principal | Comportement build_loop |
 |---|---|---:|---|---|
@@ -94,10 +94,10 @@ réciprocité émetteurs↔taxonomie audit 2026-06-12 ; ajout `[DB_STRUCTURE_CHA
 | §1.8 | **Parallélisme** (`[LIBNAME_LOCK_HELD]`/`[LOCK_HELD]`/`[LIBNAME_SIGNATURE_CONFLICT]`/`[LIBNAME_LOCK_INVALID_ARG]`) | 4 | dev-* | STOP |
 | §1.9 | **A11Y** (`[A11Y_*]`) — héritage, réactivé via `ingest_axe.py` | 11 | CI ingest (Lighthouse/axe) | report only |
 | §1.10 | **Code Review** (`[REVIEW_*]`) — `code-reviewer` agent | 12 | code-reviewer | report only (verdict 🟢/🟡/🔴) |
-| §1.11 | **Security** (`[SEC_*]`) — OWASP Top 10 2021 | 23 | security-reviewer | report only + 8 hard-blocking |
+| §1.11 | **Security** (`[SEC_*]`/`[SECURITY_RED]`/`[SECURITY_FINDING_UNPROVEN]`/`[SECURITY_FINDING_REFUTED]`) — OWASP Top 10 2021 + gate de livraison | 26 | security-reviewer, delivery_gate.py record-security | report only + 8 hard-blocking ; gate livraison bloquante |
 | §1.12 | **Perf** (`[PERF_*]`) — héritage, réactivé via `ingest_lighthouse.py` | 16 | CI ingest | report only |
 | §1.13 | **Spec Compliance** (`[SPEC_*]`) — AC-by-AC verification | 9 | spec-compliance-reviewer | report only |
-| §1.14 | **Tooling/Governance** (`[SCAN_*]`/`[DISCOVER_*]`/`[CHECKPOINT_*]`/`[CONFIG_*]`/`[PROFILE_*]`/`[DRIFT_*]`/`[ARCH_*]`/`[REVIEW_*]`/`[AUDITOR_RUNTIME_ERROR]`/`[STACK_COMBO_*]`/`[FRAMEWORK_PROTECTED]`/`[ENV_BYPASS_BLOCKED]`/`[PRICING_UNKNOWN]`/`[SECRET_PROVIDER_LEAK_RISK]`/`[PACK_UNUSABLE]`/`[HOOK_CRASH]`/`[SPAWN_*]`/hooks préflight) | 44 | scripts mono-shot + hooks | mostly info, qq. bloquantes |
+| §1.14 | **Tooling/Governance** (`[SCAN_*]`/`[DISCOVER_*]`/`[CHECKPOINT_*]`/`[CONFIG_*]`/`[PROFILE_*]`/`[DRIFT_*]`/`[ARCH_*]`/`[REVIEW_*]`/`[AUDITOR_RUNTIME_ERROR]`/`[STACK_COMBO_*]`/`[FRAMEWORK_PROTECTED]`/`[ENV_BYPASS_BLOCKED]`/`[STATE_FORGERY_BLOCKED]`/`[PRICING_UNKNOWN]`/`[SECRET_PROVIDER_LEAK_RISK]`/`[PACK_UNUSABLE]`/`[PLAN_SCOPED_SRC]`/`[HOOK_CRASH]`/`[SPAWN_*]`/hooks préflight) | 46 | scripts mono-shot + hooks | mostly info, qq. bloquantes |
 | §1.15 | **Adversarial** (`[ADV_*]`) — opt-out (actif par défaut, `--no-adversarial` pour skip) | 6 | adversarial-reviewer | informational |
 | §1.16 | **Inconnue** (`[UNKNOWN]`) | 1 | fallback | report only |
 
@@ -247,7 +247,7 @@ convergence.
 | `[API_GATE_RED]` | API Gate (cf. `build-and-loop.md §A`) RED, frontend bloqué | dev-run STEP 6.b |
 | `[ACCEPTANCE_GATE_FAILED]` | Acceptance Gate (`validate_acceptance.py`) fail en mode `strict` (`test`/`lint`/`build`/`coverage`/`smoke`/`E2E` KO). Bypass : `SDD_ALLOW_ACCEPTANCE_BYPASS=1`. Cf. `quality.md §C`. | qa STEP 9.bis + hook `SubagentStop` matcher=qa |
 | `[ACCEPTANCE_REPORT_MISSING]` | Hook acceptance gate (`validate_acceptance_gate.py`) ne trouve pas le rapport attendu produit par l'agent qa (gate ne peut pas statuer) | hook `SubagentStop` matcher=qa |
-| `[DELIVERY_GATE_BLOCKED]` | Gate de livraison par preuves (`sdd_lib/delivery_gate.py` `authorize_delivery`) : un check obligatoire du workflow (`WORKFLOW_REQUIREMENTS` — build / tests / coverage / spec_compliance / readiness) est absent, en échec, périmé (sources modifiées), instable (échec + succès sur le même état), non authentifié (HMAC) ou incohérent (artefact disparu, 0 test). Ne lit que `delivery_evidence` (jamais `run_phases`). **Aucun bypass** : ni flag, ni `SDD_ALLOW_*`/`SDD_BYPASS_*`/`SDD_FORCE*` (consignés `delivery-gate.jsonl`). | `sdd_scripts/delivery_gate.py authorize` (fin de `/sdd-full`, `/sdd-poc`, `/dev-run`, `/qa-generate`, `/sdd-review`, futur `/sdd-deploy`) |
+| `[DELIVERY_GATE_BLOCKED]` | Gate de livraison par preuves (`sdd_lib/delivery_gate.py` `authorize_delivery`) : un check obligatoire du workflow (`WORKFLOW_REQUIREMENTS` — build / tests / coverage / spec_compliance / security / readiness) est absent, en échec, périmé (sources modifiées), instable (échec + succès sur le même état), non authentifié (HMAC) ou incohérent (artefact disparu, 0 test). Ne lit que `delivery_evidence` (jamais `run_phases`). **Aucun bypass** : ni flag, ni `SDD_ALLOW_*`/`SDD_BYPASS_*`/`SDD_FORCE*` (consignés `delivery-gate.jsonl`). | `sdd_scripts/delivery_gate.py authorize` (fin de `/sdd-full`, `/sdd-poc`, `/dev-run`, `/qa-generate`, `/sdd-review`, futur `/sdd-deploy`) |
 
 Priorité d'émission : `[QA_TEST_FAILED] > [QA_COVERAGE_GAP]` ;
 `[API_GATE_RED] > tout autre QA_*`.
@@ -359,6 +359,15 @@ seuil `SecurityFailOn` du Project Config, sauf classes hard-blocking.
 `[SEC_SECRET_HARDCODED]`, `[SEC_SQL_INJECTION]`, `[SEC_COMMAND_INJECTION]`,
 `[SEC_BROKEN_AUTHZ]`, `[SEC_BROKEN_AUTHN]`, `[SEC_DESERIALIZATION_UNSAFE]`,
 `[SEC_JWT_MISCONFIG]`, `[SEC_SSRF_RISK]`. Substance : `agents/security-reviewer.md §7.3`.
+
+**Gate de livraison sécurité** (`sdd_scripts/delivery_gate.py record-security`, check
+`security` requis par `/sdd-full` et `/sdd-review`, 2026-12-11) :
+
+| Préfixe | Sens | Bloquant |
+|---|---|:---:|
+| `[SECURITY_RED]` | Rapport `{n}-security-scan.json` refusé : absent/illisible, autre FEAT, `SecurityMode` off/manual, verdict RED, finding ≥ `SecurityFailOn` ou classe hard-blocking (toute sévérité), `scan.files_scanned` = 0 avec des sources | OUI (aucun bypass) |
+| `[SECURITY_FINDING_UNPROVEN]` | Finding critical/serious/hard-blocking non ancré dans le code : `file` hors `workspace/src` (`..`, absolu hors arbre, lien sortant) ou absent, ou `snippet` vide / introuvable dans le fichier (espaces normalisés). Fail-closed : relancer `security-reviewer` | OUI (aucun bypass) |
+| `[SECURITY_FINDING_REFUTED]` | Informatif : finding bloquant retiré du compte car réfuté par `adversarial-reviewer` (`{n}-adversarial.json` `security_verifications[]`, `security_report_sha256` = rapport lu, `refuted` true, `confidence` ≥ 0.8, preuve ancrée sous `workspace/src`). Jamais pour `[SEC_SECRET_HARDCODED]` / `[SEC_SQL_INJECTION]`. Tracé dans `details.refuted_findings` + `delivery-gate.jsonl` ; verdict RED → YELLOW effectif si 0 bloquant restant | NON (trace) |
 
 **Audit 2026-06-06 — `[SEC_ENV_VAR_FORBIDDEN]`** : code applicatif lisant
 directement les env vars (`Environment.GetEnvironmentVariable("DB_*")`,
@@ -514,6 +523,7 @@ pour la réciprocité émetteurs↔taxonomie, audit 2026-06-12) :
 | `[STACK_MULTI_INCOHERENT]` | Stacks multiples incohérents détectés post-write | WARN (`validate_stack_consistency.py`) |
 | `[FRAMEWORK_PROTECTED]` | Tentative d'écriture sur un fichier framework protégé (`.claude/**`) | OUI (hook `protect_framework`) |
 | `[ENV_BYPASS_BLOCKED]` | Tentative de bypass d'une protection via env var interdite | OUI (hook `block_env_bypass`) |
+| `[STATE_FORGERY_BLOCKED]` | Tentative de falsifier l'état du pipeline dans `console.db` : statut `readiness` pass/warn/skip écrit via la CLI (`sdd_state.py set-phase`, `sdd_full_planner.py record`) sans correspondre à la readiness ré-exécutée, écriture directe (`sqlite3`, code inline appelant les primitives d'écriture ou modifiant `run_phases`/`runs`/`events`/`delivery_evidence`), ou lecture shell de `delivery-gate.key` | OUI (`sdd_lib/phase_guard.py` exit 1, hook `block_state_forgery`) |
 | `[GLOB_SCOPE_TOO_BROAD]` | Glob non borné (token explosion) | WARN (strict via `SDD_GLOB_SCOPE_STRICT=1`, hook `preflight_glob_scope`) |
 | `[TELEMETRY_UNAVAILABLE]` | `console.db` télémétrie indisponible au precheck coût | info, fail-open (hook `preflight_cost_cap`) |
 | `[PRICING_UNKNOWN]` | Modèle sans pricing connu (ni canonical `pricing.py` ni provider YAML, `model` NULL inclus). **Ne bloque plus (2026-11-06)** : la ligne d'usage est comptée au **tarif conservateur** (le plus cher connu du provider) et un WARN est émis — le cost cap reste donc sur-estimé, jamais sous-estimé, sans arrêter un pipeline sur un ID de modèle nouveau (ex. migration de génération). | WARN (CI et interactif — hook `preflight_cost_cap`) |
@@ -531,6 +541,7 @@ pour la réciprocité émetteurs↔taxonomie, audit 2026-06-12) :
 | `[CONFIG_READ_FAILED]` | `stack.md` / Project Config illisible au démarrage de `/sdd-review` (fichier absent, encodage, parse) | OUI (`sdd_scripts/sdd_review.py`) |
 | `[CONFIG_INVALID_VALUE]` | Clé de Project Config présente mais valeur hors domaine (mode inconnu, seuil non numérique) | OUI (`sdd_scripts/sdd_review.py`) |
 | `[PACK_UNUSABLE]` | Pack de contexte déclaré dans `loader.yml` (`reads:`) mais inutilisable : absent ou périmé (empreinte des sources changée). Une **ERREUR, pas un warning** — un pack manquant pèse 0 octet et produirait un vert trompeur sur un agent privé de contexte de stack. FIX : `python -m sdd_scripts.build_context_pack --agent {agent}` (le hook `preflight_agent_budget` reconstruit le pack avant chaque spawn). | OUI (gate `context_budget.py`, audit 2026-08-28) |
+| `[PLAN_SCOPED_SRC]` | Information : pour `qa` et les auditeurs, le budget de contexte ne compte que les fichiers `workspace/src/**` cités par les plans de la FEAT (`- path:` de `workspace/plans/{n}-*.md`), pas l'arbre entier. Sans plan → comptage historique de l'arbre. | non (warning informatif `context_budget.py`) |
 
 > Réciprocité enforced par `tests/test_error_classification_reciprocity.py` :
 > toute classe émise en `CAUSE: [X]` DOIT figurer dans cette taxonomie.

@@ -116,6 +116,17 @@ class Repo:
             "us": []}), encoding="utf-8")
         return p
 
+    def security_report(self, verdict: str = "🟢 GREEN", feat: int = FEAT) -> Path:
+        p = self.ws / ".sys" / ".validation" / f"{FEAT}-security-scan.json"
+        p.write_text(json.dumps({
+            "FEAT": f"{feat}-Demo", "mode": "scan",
+            "config": {"SecurityMode": "full", "SecurityFailOn": "critical"},
+            "scan": {"files_scanned": 2},
+            "issues": {s: {"count": 0, "items": []}
+                       for s in ("critical", "serious", "moderate", "minor")},
+            "summary": {"total_issues": 0, "verdict": verdict}}), encoding="utf-8")
+        return p
+
 
 @pytest.fixture()
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
@@ -169,12 +180,15 @@ def _audit_lines(tmp_path: Path) -> list[dict]:
 def test_workflow_requirements_ssot():
     req = dg.WORKFLOW_REQUIREMENTS
     assert set(req) == {"sdd-full", "sdd-poc", "dev-run", "sdd-deploy", "qa-generate", "sdd-review"}
-    assert set(req["sdd-full"]) == {"readiness", "build", "tests", "coverage", "spec_compliance"}
+    assert set(req["sdd-full"]) == {"readiness", "build", "tests", "coverage", "spec_compliance",
+                                    "security"}
     assert req["sdd-poc"] == ("build",)
     assert req["sdd-deploy"] == ("build",)
     assert set(req["dev-run"]) == {"readiness", "build"}
     assert set(req["qa-generate"]) == {"build", "tests", "coverage"}
-    assert set(req["sdd-review"]) == {"build", "tests", "spec_compliance"}
+    assert set(req["sdd-review"]) == {"build", "tests", "spec_compliance", "security"}
+    for wf in ("sdd-poc", "dev-run", "qa-generate", "sdd-deploy"):
+        assert "security" not in req[wf]
     for checks in req.values():
         assert set(checks) <= set(dg.KNOWN_CHECKS)
 
@@ -215,7 +229,7 @@ def test_build_ok_authorizes_poc_and_deploy_but_not_full(repo):
     assert _auth(repo, "sdd-deploy").allowed
     full = _auth(repo, "sdd-full")
     assert not full.allowed
-    assert set(full.missing) == {"readiness", "tests", "coverage", "spec_compliance"}
+    assert set(full.missing) == {"readiness", "tests", "coverage", "spec_compliance", "security"}
 
 
 def test_build_evidence_carries_real_execution_elements(repo):
@@ -354,6 +368,8 @@ def _all_green(repo, monkeypatch):
     assert _tests(repo) == 0
     repo.spec_report("🟢 GREEN")
     assert cli.main(["record-spec", "--feat-number", str(FEAT)]) == 0
+    repo.security_report()
+    assert cli.main(["record-security", "--feat-number", str(FEAT)]) == 0
     assert _readiness(monkeypatch, "GO") == 0
 
 
@@ -362,6 +378,32 @@ def test_sdd_full_allowed_with_all_evidence(repo, monkeypatch):
     dec = _auth(repo, "sdd-full")
     assert dec.allowed, dec.reasons
     assert _auth(repo, "dev-run").allowed
+
+
+def test_sdd_full_without_security_proof_is_refused(repo, monkeypatch):
+    assert _build(repo) == 0
+    assert _tests(repo) == 0
+    repo.spec_report("🟢 GREEN")
+    assert cli.main(["record-spec", "--feat-number", str(FEAT)]) == 0
+    assert _readiness(monkeypatch, "GO") == 0
+    dec = _auth(repo, "sdd-full")
+    assert not dec.allowed and dec.missing == ["security"]
+    assert not _auth(repo, "sdd-review").allowed
+    assert _auth(repo, "dev-run").allowed          # dev-run n'exige pas la sécurité
+
+
+def test_security_red_blocks_full(repo, monkeypatch):
+    _all_green(repo, monkeypatch)
+    repo.security_report("🔴 RED")
+    assert cli.main(["record-security", "--feat-number", str(FEAT)]) == 2
+    dec = _auth(repo, "sdd-full")
+    assert not dec.allowed and "security" in dec.failed
+
+
+def test_security_proof_stale_after_source_change(repo, monkeypatch):
+    _all_green(repo, monkeypatch)
+    repo.touch_source()
+    assert "security" in _auth(repo, "sdd-full").stale
 
 
 def test_spec_compliance_red_blocks_full(repo, monkeypatch):

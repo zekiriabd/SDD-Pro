@@ -3,8 +3,8 @@ schema: sdd.memory/v1
 name: entrypoint
 description: Pivot neutre du fichier-mémoire (entry point) SDD_Pro — régénéré par harness_build.py (emit_memory_file)
 body_source: .sdd/entrypoint-body.md
-at_includes_total: 30
-at_includes_unique: 27
+at_includes_total: 21
+at_includes_unique: 14
 ---
 # .sdd/entrypoint.md — pivot neutre FICHIERS-MÉMOIRE (Phase 2, ADDITIF)
 
@@ -23,40 +23,27 @@ dans `body_source` et est réattaché par `harness_build.py` :
 
 Pivot réversible (suppression sans impact sur le vivant).
 
-## Includes `@`-refs détectés dans le corps (30 occurrences, 27 uniques)
+## Includes `@`-refs détectés dans le corps (21 occurrences, 14 uniques)
 
-Détection : regex `@\.claude/[^\s\x60)\]]*` sur `body_source`
-(occurrences × ref) :
+Détection : regex `@\.(?:claude|sdd)/[^\s\x60)\]]*` sur `body_source`
+(occurrences × ref ; recompté 2026-12-11 après allègement du corps) :
 
 | × | Ref |
 |---|---|
-| 1 | `@.claude/INVARIANTS.yml` |
-| 1 | `@.claude/commands/*.md` |
-| 1 | `@.sdd/docs/` |
-| 1 | `@.sdd/docs/CHANGELOG.md` |
+| 1 | `@.sdd/INVARIANTS.yml` |
+| 1 | `@.sdd/commands/*.md` |
 | 1 | `@.sdd/docs/VERSIONING.md` |
 | 1 | `@.sdd/docs/architecture.md` |
-| 1 | `@.sdd/docs/brainstorming-techniques.md` |
 | 2 | `@.sdd/docs/conventions.md` |
 | 1 | `@.sdd/docs/cookbook.md` |
+| 7 | `@.sdd/docs/framework-reference.md` |
 | 1 | `@.sdd/docs/quickstart.md` |
-| 1 | `@.sdd/docs/reverse-db-audit-2026-07.md` |
-| 1 | `@.sdd/docs/reverse-engineering-workflow.md` |
-| 1 | `@.sdd/docs/reverse-proc-engineering.audit.md` |
-| 2 | `@.sdd/docs/validated-combos.md` |
-| 1 | `@.sdd/docs/{VERSIONING,CHANGELOG,MIGRATION,WORKING-AGREEMENT}.md` |
-| 1 | `@.sdd/docs/{WHY-SDD-PRO,COMPLIANCE,SLA,KNOWN-LIMITATIONS}.md` |
-| 1 | `@.sdd/docs/{architecture,workflow,conventions,quickstart,gates-map}.md` |
-| 1 | `@.sdd/docs/{glossary,hooks-and-protections,config-precedence,po-guide,ux-designer-guide}.md` |
-| 1 | `@.sdd/docs/{poc-roi-methodology,roadmap-v7-v8,cache-strategy,validated-combos,orphan-cleanup-policy}.md` |
-| 1 | `@.claude/loader.yml` |
+| 1 | `@.sdd/docs/validated-combos.md` |
+| 1 | `@.sdd/docs/{architecture,workflow,gates-map}.md` |
+| 1 | `@.sdd/loader.yml` |
 | 1 | `@.sdd/python/README.md` |
-| 2 | `@.sdd/rules/` |
 | 1 | `@.sdd/rules/library-and-stack.md` |
 | 1 | `@.sdd/rules/output-protocol.md` |
-| 1 | `@.sdd/rules/reverse-engineering.md` |
-| 1 | `@.sdd/skills/` |
-| 1 | `@.sdd/templates/combos.json` |
 
 ## Politique de réécriture (variantes non-Claude)
 

@@ -14,7 +14,8 @@ Contrat
   workflow. Un workflow inconnu est refusé (fail-closed).
 - Une preuve n'existe que dans la table console.db ``delivery_evidence`` et
   n'est écrite que par les scripts qui EXÉCUTENT (build, tests, readiness) ou
-  LISENT eux-mêmes la source vérifiée (rapport du reviewer spec-compliance).
+  LISENT eux-mêmes la source vérifiée (rapports des reviewers spec-compliance et
+  sécurité — ce dernier re-vérifié contre ``workspace/src``).
   Aucune sous-commande CLI n'accepte ``passed`` / ``exit_code`` en argument ;
   l'écriture passe par ``_record_evidence`` (interne, producteurs listés).
 - Chaque preuve porte un HMAC-SHA256 calculé avec une clé locale hors dépôt
@@ -52,16 +53,18 @@ from sdd_lib.paths import audit_dir_path, iso_now_ms, repo_root, workspace_root
 ERROR_CLASS = "DELIVERY_GATE_BLOCKED"
 
 #: Checks connus (« readiness » : exigence anti-relance 2026-11-07).
-KNOWN_CHECKS: tuple[str, ...] = ("build", "tests", "coverage", "spec_compliance", "readiness")
+#: « security » : revue sécurité bloquante + findings graves prouvés (2026-12-11).
+KNOWN_CHECKS: tuple[str, ...] = ("build", "tests", "coverage", "spec_compliance", "readiness",
+                                 "security")
 
 #: SSoT — validations obligatoires par workflow. Aucun drapeau ne les retire.
 WORKFLOW_REQUIREMENTS: dict[str, tuple[str, ...]] = {
-    "sdd-full": ("readiness", "build", "tests", "coverage", "spec_compliance"),
+    "sdd-full": ("readiness", "build", "tests", "coverage", "spec_compliance", "security"),
     "sdd-poc": ("build",),              # POC : pas de QA, c'est voulu
     "dev-run": ("readiness", "build"),  # + API gate côté orchestrateur si back
     "sdd-deploy": ("build",),           # commande à venir — profil déclaré seulement
     "qa-generate": ("build", "tests", "coverage"),
-    "sdd-review": ("build", "tests", "spec_compliance"),
+    "sdd-review": ("build", "tests", "spec_compliance", "security"),
 }
 
 #: Dossiers générés exclus de l'empreinte des sources.
@@ -75,6 +78,7 @@ EXCLUDED_DIRS: frozenset[str] = frozenset({
 PRODUCERS: frozenset[str] = frozenset({
     "verify_build.py", "verify_tests.py",
     "delivery_gate.py:record-spec", "delivery_gate.py:record-readiness",
+    "delivery_gate.py:record-security",
 })
 
 #: Préfixes de variables d'environnement de contournement — IGNORÉES, consignées.
@@ -423,6 +427,13 @@ def _semantic_problem(check: str, row: dict[str, Any]) -> str | None:
             return f"verdict spec-compliance {details.get('verdict')!r}"
         if int(details.get("blocking_findings", 1)) != 0:
             return f"{details.get('blocking_findings')} finding(s) bloquant(s)"
+    elif check == "security":
+        if str(details.get("verdict", "")).upper() not in ("GREEN", "YELLOW"):
+            return f"verdict sécurité {details.get('verdict')!r}"
+        if int(details.get("blocking_findings", 1)) != 0:
+            return f"{details.get('blocking_findings')} finding(s) sécurité bloquant(s)"
+        if int(details.get("unproven_findings", 1)) != 0:
+            return f"{details.get('unproven_findings')} finding(s) sécurité non prouvé(s)"
     elif check == "readiness":
         if str(details.get("decision", "")).upper() not in ("GO", "WARN"):
             return f"readiness {details.get('decision')!r}"
@@ -539,7 +550,8 @@ def format_error_3l(dec: GateDecision, feat_n: int) -> str:
     return (f"ERROR: delivery-gate feat {feat_n} workflow {dec.workflow} failed\n"
             f"CAUSE: [{ERROR_CLASS}] {detail}\n"
             f"FIX: exécuter verify_build.py / verify_tests.py --coverage / delivery_gate.py "
-            f"record-spec|record-readiness sur l'état courant et corriger jusqu'au vert — "
+            f"record-spec|record-security|record-readiness sur l'état courant et corriger "
+            f"jusqu'au vert — "
             f"aucun flag ni variable ne lève ce refus")
 
 

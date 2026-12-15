@@ -36,7 +36,7 @@
 
 * Toute exception non gérée d'un hook → `ERROR / CAUSE: [HOOK_CRASH] / FIX` + **exit 2**.
 * Exception : `INFORMATIONAL_HOOKS` = `statusline`, `session_start`,
-  `record_token_usage`, `auto_invoke_complexity_router`,
+  `pre_compact`, `record_token_usage`, `auto_invoke_complexity_router`,
   `resolve_po_hash_sentinel`, `framework_smoke` → WARN + exit 0.
 * Racine du dépôt : `CLAUDE_PROJECT_DIR` d'abord ; à défaut, remontée depuis le
   cwd avec le triple marqueur `.sdd/agents` + `.sdd/commands` + `workspace`.
@@ -174,7 +174,8 @@ l'écriture a déjà eu lieu.
 | `validate_stack_consistency` | PostToolUse `Edit\|Write\|MultiEdit` | Cohérence stack, WARN/STOP post-hoc. |
 | `resolve_po_hash_sentinel` | SubagentStop `^po$` | Résolution du sentinel de hash — informatif. |
 | `auto_invoke_complexity_router` | PreToolUse `Skill` | Additif, jamais bloquant. |
-| `session_start` | SessionStart | Bannière, jamais bloquant. |
+| `session_start` | SessionStart | Bannière statique, jamais bloquant. Si `source == "compact"` : ajoute après la bannière le bloc « État du run avant compaction » (instantané `pre_compact` < 24 h, ≤ 4 Ko). |
+| `pre_compact` | PreCompact `manual\|auto` | Lit `console.db` (lecture seule) et écrit `workspace/.sys/.context/resume-snapshot.md` (≤ 4 Ko) : runs `running` (≤ 3), phase → statut, erreurs récentes, commande `/sdd-full {n} --resume`. 0 token, jamais bloquant (exit 0). |
 | `statusline`, `framework_smoke` | Stop | Informatifs. |
 | `enforce_phase_order`, `enforce_max_parallel` | (autre lot) | Voir leurs docstrings. |
 
@@ -199,6 +200,29 @@ cible. **Non détecté** : chemins dynamiques (`$VAR`, `Path(a) / b`),
 substitution `$(…)`, script intermédiaire qui écrit, `xargs` alimenté par
 pipe. Tests : `tests/test_shell_write_bypass.py`.
 
+### 1.14.bis Module partagé `sdd_lib/shell_parse.py` (2026-12-11)
+
+Port Python (stdlib) des parseurs d'ECC (`shell-split.js`,
+`shell-substitution.js`, `powershell-destructive-command.js`,
+`classifyDestructiveCommand` de `gateguard-fact-force.js`). Expose
+`split_segments`, `expand_nested` (toutes les sous-commandes qu'un shell
+exécuterait : segments `;` `&&` `||` `|` saut de ligne, `bash|sh|zsh -c`,
+`cmd /c`, `powershell|pwsh -Command`, `-EncodedCommand` **décodé**, `$(…)`,
+backticks, `( … )`, `{ …; }`, `eval`, `iex`, `echo '…' | sh`, `bash <<< '…'`,
+`find -exec` ; profondeur bornée à 4), `normalize` (quotes et échappements
+bash/cmd/PowerShell retirés, `$'…'` décodé), `tokens`, `classify_destructive`.
+**Branchement additif** : `block_env_bypass`, `block_state_forgery` et
+`block_secret_access` gardent leur analyse de la commande brute et l'appliquent
+EN PLUS à chaque sous-commande et à sa forme normalisée ; `confine_reviewers`
+et `confine_reverse_agents` gardent leur découpe et évaluent EN PLUS leur liste
+blanche sur chaque sous-commande (`nested_whitelist_violation`, fail-closed
+si quote non fermée / imbrication > 4 / `-EncodedCommand` indécodable).
+**Fail-safe** : en cas de doute la commande brute reste dans la liste analysée.
+**Non couvert** : valeur d'une variable à l'exécution, `$(echo … | base64 -d)`,
+script écrit sur disque puis exécuté, alias/profils PowerShell, blocs
+PowerShell sans espace (`@{e={…}}`). Tests : `tests/test_shell_parse.py`,
+`tests/test_shell_nested_bypasses.py`.
+
 ### 1.15 `confine_reviewers` — PreToolUse `Edit|Write|MultiEdit|NotebookEdit` **et** `Bash|PowerShell` (2026-11-07)
 
 | | |
@@ -210,6 +234,22 @@ pipe. Tests : `tests/test_shell_write_bypass.py`.
 | Contournable | un script `.sdd/python/**` qui écrirait dans `workspace/src/` (code framework, lui-même protégé par `protect_framework`). |
 
 Tests : `tests/test_confine_reviewers.py`.
+
+### 1.16 `confine_reverse_agents` — PreToolUse `Edit|Write|MultiEdit|NotebookEdit` **et** `Bash|PowerShell` (2026-12-11)
+
+| | |
+|---|---|
+| Rôle | Anti-injection de prompt : les 16 agents `reverse-*` lisent du contenu non fiable (legacy `workspace/old/**`, corps SQL clients). Ils gardent `Write`/`Bash` (scripts reverse), mais : écriture **uniquement** dans l'union des `writes:` de `.sdd/loader.reverse.yml` — `workspace/{plans,us,feats,ui,parity}/` et `workspace/old/{P}/.sys/` ; shell limité, segment par segment, aux commandes de lecture (`ls`, `dir`, `cat`, `type`, `head`, `tail`, `wc`, `rg`, `grep`, `find` sans `-exec`/`-delete`, cmdlets PowerShell de lecture), à `mkdir` (cible contrôlée) et à `python .sdd/python/sdd_reverse_scripts/*.py`, `.sdd/python/sdd_reverse/*.py`, `.sdd/python/sdd_scripts/resolve_us_hash_sentinel.py`, `python -m sdd_reverse_scripts.*` ou `-m sdd_reverse.*`. |
+| Refusé | réseau (`curl`, `wget`, `Invoke-WebRequest`/`iwr`/`irm`, `ssh`, `scp`, `nc`…), suppression (`rm`, `del`, `Remove-Item`, `rmdir`…), code inline (`python -c`, `python -`, `node -e`, `bash -c`, `powershell -Command`, `iex`), exécution de tout fichier sous `workspace/old/`, `$(…)`/backticks, préfixe `VAR=x`, toute écriture (outil ou shell) dans le legacy, `.sdd/`, `.claude/`, `.codex/`, `.gemini/`, `~` ou hors dépôt. → `[REVERSE_CONFINEMENT_VIOLATION]`. |
+| Bloque ? | **DENY** toujours pour les agents `reverse-*` ; autres agents et session principale (payload sans `agent_type`) non concernés. |
+| Bypass | **aucun** (aucune variable lue). Audit : `workspace/.sys/.audit/reverse-confinement.jsonl` (rotation `rotate_audit_logs`). |
+| Contournable | un script `sdd_reverse*` qui exécuterait une donnée du legacy (aucun ne le fait — code framework, protégé par `protect_framework`). |
+
+Complément déterministe : `sdd_reverse/injection_scan.py` (rapport
+`workspace/.sys/.validation/reverse-injection-scan-{P}.md`,
+`[REVERSE_PROMPT_INJECTION_SUSPECTED]`), lancé par `reverse_inventory.py` et
+`db_context_build.py`. Tests : `tests/test_confine_reverse_agents.py`,
+`tests/test_injection_scan.py`.
 
 ---
 
@@ -228,6 +268,7 @@ Tests : `tests/test_confine_reviewers.py`.
 | `audit_file_ownership` | oui (post-hoc) | strict | `SDD_AUDIT_OWNERSHIP_MODE` | écritures shell ; repli mtime |
 | `enforce_tdd` | non (sauf `SDD_TDD_MODE=strict`) | off si `CoverageMin` < 100, warn si = 100 | `SDD_TDD_MODE`, `SDD_DISABLE_TDD` | appariement par nom |
 | `confine_reviewers` | oui, toujours (5 reviewers) | — | aucun | script `.sdd/python` qui écrirait hors `.validation/` |
+| `confine_reverse_agents` | oui, toujours (16 agents `reverse-*`) | — | aucun | script `sdd_reverse*` autorisé (code framework) |
 | `preflight_stack_combo` | oui | — | `SDD_ALLOW_UNTESTED_COMBO` | — |
 | `preflight_reverse_gate` | oui | — | `SDD_ALLOW_REVERSE_LOW` | FEAT non créée / sans numéro |
 | `validate_augment_contract` | oui (post-hoc) | — | — | aucun plan = rien à vérifier |

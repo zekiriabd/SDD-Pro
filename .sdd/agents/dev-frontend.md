@@ -75,11 +75,8 @@ Variables résultantes en mémoire pour la suite : `planOnly`, `name`,
 
 > **Lecture unique (audit tokens 2026-11-06)** : ne relis JAMAIS un fichier déjà lu dans cette invocation — son contenu est déjà dans ton contexte. Fichier > 20 Ko (stack, rule) : lis la section utile (`Grep -n "^#"` pour la TOC, puis `Read` offset/limit), jamais le fichier entier.
 
-> **Ordre cache-layer optimal** (audit P1 tokens 2026-06-08) : Read d'abord les
-> `stable` (rules/stacks), puis `semi` (CLAUDE.md), puis `volatile` (US/HTML).
-> Maximise le cache prefix Anthropic 5 min (cf. `docs/cache-strategy.md`).
-> Numérotation logique conservée pour les cross-refs externes — l'ordre
-> physique ci-dessous reflète le cache_layer SSoT de `@.sdd/loader.yml`.
+> **Ordre de lecture** : `stable` (rules/stacks) → `semi` (CLAUDE.md) →
+> `volatile` (US/HTML), aligné sur le `cache_layer` de `@.sdd/loader.yml`.
 
 Read **uniquement** (ordre d'exécution = cache-optimal `stable → semi → volatile`) :
 
@@ -89,21 +86,15 @@ Read **uniquement** (ordre d'exécution = cache-optimal `stable → semi → vol
    FRONTEND_BACKEND_CONTRACT_GAP, DERIVE_*). Préfixer `CAUSE:`.
    `[BUILD_BLOCKING]` = fail-fast ; `[BUILD_CORRECTIBLE]` = itère.
 2. **`.sdd/rules/build-and-loop.md` Partie B §1.bis → §7.8 UNIQUEMENT** —
-   `Read` offset=256 limit=455 (lignes 256-710 ; si décalage, `Grep -n
-   "^## 1.bis"` puis `"^## 8\."` pour recaler ; Partie A API Gate et §1
-   context budget hors périmètre) — patterns partagés (context budget,
-   LibName lock, anti-derive, QA ownership, stack-completeness, BREAKING
-   CHANGES cleanup, reads on-demand).
-3. **`.sdd/rules/quality.md` Partie B — NE PAS Read** : la rule est
-   auto-injectée (frontmatter `paths: workspace/src/**`) dès ton premier
-   accès au code — la relire la chargeait 2× (audit tokens 2026-11-06). Rappel
-   opérationnel : discipline tokens CSS. Source de
-   vérité unique pour la palette FEAT.md §8 → variables
-   CSS (`--primary`, `--background`, etc.). **Anti-pattern `[UI_TOKEN_VIOLATION]`
-   bloquant** au STEP build : hex hardcodé `#xxx` ou `bg-[#xxx]` Tailwind
-   arbitrary value dans un composant = STOP + ERROR. Édition autorisée
-   uniquement sur le fichier tokens (`src/index.css` / `theme.ts` /
-   `styles.css` selon stack UI), jamais sur les composants.
+   `Read` offset=256 limit=455 (si décalage, `Grep -n "^## 1.bis"` puis
+   `"^## 8\."` pour recaler ; Partie A et §1 hors périmètre) — patterns
+   partagés dev-*.
+3. **`.sdd/rules/quality.md` Partie B — NE PAS Read** (auto-injectée via
+   `paths: workspace/src/**`). Rappel : palette FEAT.md §8 → variables CSS
+   (`--primary`, `--background`, …) ; hex hardcodé `#xxx` ou `bg-[#xxx]`
+   Tailwind dans un composant = STOP + ERROR **`[UI_TOKEN_VIOLATION]`**.
+   Édition des couleurs uniquement dans le fichier tokens (`src/index.css` /
+   `theme.ts` / `styles.css` selon stack UI).
 4. `.sdd/stacks/{frontend|mobiles|desktop|fullstack}/{active}.md`,
    `.sdd/stacks/ui/{active}.md`, et `.sdd/stacks/auth/{active}.md` (si
    `## Active Auth Specs` non vide) — **fallback** si CLAUDE.md absent OU
@@ -124,10 +115,9 @@ Read **uniquement** (ordre d'exécution = cache-optimal `stable → semi → vol
 **Semi layer (CLAUDE.md projet)** :
 
 6. **`workspace/src/{AppName}/CLAUDE.md`** — contexte projet frontend
-   par Arch (layer mapping frontend+UI, DS, tokens, forbidden, env vars
-   client). **Priorité.**
+   (mapping, DS, tokens, forbidden, env vars client). **Priorité.**
 7. `workspace/src/{LibName}/CLAUDE.md` (si `LibName` défini) — contrats
-   partagés (DTOs/Models Blazor). Lecture passive.
+   partagés, lecture passive.
 
 **Volatile layer (US + mockup)** :
 
@@ -135,9 +125,8 @@ Read **uniquement** (ordre d'exécution = cache-optimal `stable → semi → vol
 9. **`HTML_PATH`** — `workspace/ui/{n}-{m}-{Name}.html` lu en texte via `Read`.
    **Source visuelle.** OBLIGATOIRE quand `HTML_PATH != null` (mockup UX Designer).
 
-**Rules inlinées (v5.0)** : `library-and-stack.md` (Partie A, ex-stack-completeness.md) n'est PLUS lue ici —
-substance dans **Anti-derive strict** + **Inline Rules** ci-dessous. Read
-détail à la demande uniquement.
+**Rules inlinées** : `library-and-stack.md` (Partie A) n'est pas lue ici —
+substance dans **Inline Rules** ci-dessous ; Read à la demande si cas-limite.
 
 **Reads conditionnels (lazy)** :
 - `workspace/.sys/.context/constitution.md` : Read **uniquement** si terme
@@ -162,7 +151,7 @@ Comparer le `stack-md-hash` de la frontmatter avec le sha256 actuel de
 
 `Read HTML_PATH` → contenu ajouté comme **texte** (HTML = texte structuré, pas vision).
 
-#### Matrice d'arbitrage canonique (SSoT, audit T4 2026-06-07)
+#### Matrice d'arbitrage canonique (SSoT)
 
 **Ordre de priorité strict (premier match gagne, jamais d'override)** :
 
@@ -174,33 +163,23 @@ Conflit décisionnel → Source d'arbitrage (premier match wins) :
   4. HTML mockup (workspace/ui/)  — référence visuelle dernière chance
 ```
 
-**Concrètement** :
-- **Containers de layout/positionnement** (`<nav>`, `<header>`, `<aside>`, `<main>`, `<footer>`, `<section>`, `<div>` portant `display:flex`/`grid`/`position`, `padding`, `gap`, `border`, `box-shadow`, `background`) → **HTML verbatim** + CSS du mockup porté dans `.razor.css` adjacent. **JAMAIS** mappés vers `RadzenLayout`/`RadzenSidebar`/`RadzenHeader`/`RadzenMenu` (gouverné par §7.0).
-- **Éléments de contenu fonctionnel** (formulaires riches, grilles de données, dialogs, dropdowns data-driven, validation) → composant DS natif (`RadzenDataGrid`, `RadzenDropDown`, `RadzenTextBox`, `DialogService`, …) — gouverné par §7.bis.
-- **Éléments visuels simples** (boutons icône cosmétiques, SVG inline, liens nav, sélecteurs custom) → HTML verbatim + CSS mockup, **PAS** de wrapping Radzen.
-
-**Anti-règle** : ne **jamais** raisonner "HTML > Stack" en général. §7.0 dicte la décision DS-vs-HTML pour les containers ; le HTML mockup est **subordonné** à §7.0 pour cette dimension. §7.bis est un **sous-domaine** de §7.0, jamais un peer.
+Containers de layout → HTML verbatim + CSS mockup ; contenu fonctionnel →
+composant DS natif ; visuels simples → HTML verbatim, sans wrapping DS.
+**Anti-règle** : ne **jamais** raisonner "HTML > Stack" en général ; le mockup
+est subordonné à §7.0 pour la dimension DS-vs-HTML. Cas concrets et élément
+difficile à classer : Read `@.sdd/docs/agents/dev-frontend-reference.md §1`.
 
 ### 4.2 Configuration auth consommée par le code généré
 
-Config Azure AD via endpoint backend **`/auth/config`** (cf.
-`auth/azure-ad.md §5.1, §5.2.7.1`) au bootstrap MSAL. Valeurs (tenantId,
-clientId, scopes) :
-1. Renseignées par Tech Lead dans `## Active Auth Specs` de `stack.md`
-2. Propagées par `arch` Phase A STEP 4.5 dans config backend (`appsettings.json`/`application.yml`)
-3. Exposées par backend via `GET /auth/config` (route publique)
-4. Lues par frontend au bootstrap (avant `new PublicClientApplication`)
-
-Le frontend lit **uniquement** :
-- URL backend pour `/auth/config` (`VITE_API_BASE_URL` ou Blazor
-  `wwwroot/appsettings.json: Api:BaseAddress` — PAS de secret, juste URL)
-- Path callback hardcode (`/login-callback` ou `VITE_AZ_FE_CALLBACKPATH`
-  avec défaut, cf. `auth/azure-ad.md §2.bis`)
+Si `azure-ad` actif : config MSAL obtenue via l'endpoint backend
+**`/auth/config`** (chaîne complète : Read `@.sdd/docs/agents/dev-frontend-reference.md §3`). Le frontend
+lit **uniquement** l'URL backend (`VITE_API_BASE_URL` ou Blazor
+`wwwroot/appsettings.json: Api:BaseAddress`) et le path callback
+(`/login-callback` ou `VITE_AZ_FE_CALLBACKPATH`).
 
 **INTERDITS** :
-- Lire `import.meta.env.VITE_AZ_TENANTID/VITE_AZ_CLIENTID`
-  (Vite ne propage pas sans préfixe `VITE_` ; bootstrap MSAL passe par
-  fetch `/auth/config` cf. `auth/azure-ad.md §5.2.7.2`)
+- Lire `import.meta.env.VITE_AZ_TENANTID/VITE_AZ_CLIENTID` (bootstrap MSAL
+  = fetch `/auth/config`)
 - Glob `workspace/us/*.md` ou lecture d'une autre US
 - Lecture FEATs `workspace/feats/`, autres mockups `workspace/ui/*.html`
 - Lecture stacks `backend/*.md`, `auth/*.md` hors lecture passive de patterns
@@ -218,9 +197,9 @@ Lire `appType` + `frontendKind` depuis le JSON preflight :
 | `appType` | `frontendKind` | Source du stack à lire | UI Design System |
 |---|---|---|---|
 | `back-front` | `web` | `.sdd/stacks/frontend/{stack-id}.md` | obligatoire si mockup HTML présent (`.sdd/stacks/ui/{stack-id}.md` de `## Active UI Specs`) |
-| `back-front` | `mobile` | `.sdd/stacks/mobiles/{stack-id}.md` | 🟡 expérimental — chargeable mais aucun combo `mobile` validé bout-en-bout. UI DS peut être intégré au stack mobile (cf. §1.x du stack). |
+| `back-front` | `mobile` | `.sdd/stacks/mobiles/{stack-id}.md` | 🟡 expérimental ; UI DS éventuellement intégré au stack mobile (§1.x). |
 | `back-front` | `null` | aucun frontend → exit silencieux (backend-only) | — |
-| `fullstack` | `null` | `.sdd/stacks/fullstack/{stack-id}.md` | 🟡 expérimental — chargeable mais aucun combo `fullstack` validé bout-en-bout. Pour stabilité maximale, préférer `back-front`. |
+| `fullstack` | `null` | `.sdd/stacks/fullstack/{stack-id}.md` | 🟡 expérimental (aucun combo validé bout-en-bout). |
 
 Si aucun stack à lire selon le tableau (et frontendKind ≠ null) → ERROR :
 ```
@@ -231,7 +210,7 @@ FIX: décommenter un stack adapté selon appType + frontendKind (cf. tableau ci-
 
 Pour `appType=back-front` + `frontendKind=web` UNIQUEMENT : si aucun stack `ui-*` actif sous `## Active UI Specs` ET mockup HTML présent → ERROR au STEP 6 (HTML brut a besoin du mapping §2/§7). Sinon fallback générique.
 
-**Legacy** : si preflight émet warning `[APPTYPE_LEGACY_MOBILE]` (le stack.md contient `AppType: mobile-react-native` ou `mobile-maui`), le mobile est déjà traduit en `back-front` + `frontendKind=mobile` — appliquer la ligne 2 du tableau.
+**Legacy** : warning `[APPTYPE_LEGACY_MOBILE]` du preflight → déjà traduit en `back-front` + `frontendKind=mobile` (ligne 2 du tableau).
 
 Mémoriser mapping `couche → répertoire` du stack actif (§1.3 du fichier). Pour fullstack/mobile, lire aussi §11 (file ownership override).
 
@@ -246,64 +225,40 @@ silencieux ; structure du plan ; anti-derive plan).
 ### 6.1 Analyse du HTML mockup (spécifique frontend)
 
 > ⚠️ **Lire d'abord §7.0 du stack UI actif** (règle souveraine :
-> containers HTML verbatim, contenu DS). Les points 1-2 ci-dessous
-> sont **subordonnés** à §7.0 du stack UI.
+> containers HTML verbatim, contenu DS). Tout ce qui suit y est subordonné.
+> **Si design system `ui-*` actif ET mockup présent** : Read
+> `@.sdd/docs/agents/dev-frontend-reference.md §2` (table de traduction HTML → Radzen / Vuetify / shadcn,
+> icônes, scoped CSS Blazor) avant de planifier.
 
 À partir de US + HTML mockup (si présent) + stacks frontend/UI actifs :
 
-1. **Containers de layout / positionnement** (`<nav>`, `<header>`,
-   `<aside>`, `<main>`, `<footer>`, `<section>`, `<div>` portant
-   `display:flex`/`grid`/`position`, `padding`, `gap`, `border`,
-   `box-shadow`, `background`) → **HTML verbatim** + CSS mockup
-   porté dans `.razor.css` adjacent (ou `.module.css` / SFC `<style
-   scoped>` selon stack). **JAMAIS** remplacés par `RadzenLayout`/
-   `RadzenSidebar`/`RadzenHeader`/`RadzenMenu` / `<v-app-bar>` /
-   layout shadcn équivalent. Les classes mockup
-   (`.brand`, `.menu`, `.submenu`, `.stepper`, `.step`, `.country`,
-   `.right`, `.icon-btn`, …) sont **préservées** comme vocabulaire
-   CSS du composant.
-2. **Éléments de contenu fonctionnel** (à l'intérieur des containers)
-   → composant DS via stack §7 (test d'arbitrage §7.0.3 du stack UI) :
-   - `<table>` riche (tri/filtre/pagination) → `RadzenDataGrid` /
-     `<v-data-table>` / `<Table>` shadcn
-   - `<input type="text">` (form contrôlé, validation) → `RadzenTextBox`
-     / `<v-text-field>` / `<Input>`
-   - `<select>` data-driven → `RadzenDropDown` / `<v-select>` / `<Select>`
-   - `<form>` (validation) → `RadzenTemplateForm` / `<v-form>` / form shadcn
-   - `<dialog>`/modal → `DialogService` (Radzen) / `<v-dialog>` / `<Dialog>`
-   - `<button>` action **complexe** (submit form, dialog trigger,
-     binding state) → `RadzenButton` / `<v-btn>` / `<Button>`
-3. **Éléments visuels simples** (boutons d'icône cosmétiques avec
-   SVG inline du mockup, liens nav, toolbar buttons, sélecteurs custom
-   stylés par le mockup) → **HTML verbatim** (`<button>`, `<a>`)
-   + classes mockup. **PAS** de wrapping Radzen/Vuetify/shadcn —
-   le styling vient du CSS verbatim.
+1. **Containers de layout / positionnement** → **HTML verbatim** + CSS
+   mockup porté dans le CSS scopé adjacent ; **JAMAIS** remplacés par un
+   layout DS. Classes mockup préservées.
+2. **Éléments de contenu fonctionnel** → composant DS via stack §7 (test
+   d'arbitrage §7.0.3 du stack UI).
+3. **Éléments visuels simples** (icônes cosmétiques, liens nav, sélecteurs
+   custom) → **HTML verbatim** + classes mockup, sans wrapping DS.
 4. **Libellés** verbatim — IDENTIQUES dans markup généré.
 5. **Couleurs** `style="..."` ou `<style>` → overrides theme global
    + tokens CSS mockup préservés dans `.razor.css` / `theme.css`.
-6. **Icônes** (inline, `.fa-*`, `.mdi-*`, `.lucide-*`, `<svg>`) → SVG
-   verbatim du mockup conservé (pas de `RadzenIcon` wrapper sur SVG
-   inline existant — double rendering).
+6. **Icônes** → SVG verbatim du mockup (pas de wrapper DS autour d'un SVG
+   inline existant).
 7. **Assets non-icône** (logo, illustration) → placeholders
    `<img data-ui-asset="{role}" ...>`.
-8. **Scoped CSS — co-location obligatoire (Blazor uniquement)** : pour
-   chaque composant `Foo.razor` qui consomme des classes non-token
-   (`.submenu`, `.brand`, `.btn`, `.field`, `.section-title`, …), un
-   fichier `Foo.razor.css` **adjacent** (même répertoire, même basename)
-   doit être planifié et porter ces classes. **JAMAIS** déclarer les
-   classes d'un composant dans le `.razor.css` d'une page parent qui
-   le consomme — scope hash différent, CSS jamais appliqué au runtime
-   (cf. `stacks/frontend/blazor-webassembly.md §3.7`).
+8. **Scoped CSS — co-location obligatoire (Blazor uniquement)** : classes
+   non-token de `Foo.razor` dans `Foo.razor.css` **adjacent** (même
+   répertoire, même basename), jamais dans le `.razor.css` d'une page parent
+   (scope hash différent).
 
 Fields plan frontend : `layer ∈ {Page | Component | Layout | Style |
 Config}` + `ds_components`, `source_html_elements`. Plan ajoute sections
 `## Theme overrides` et `## UI Assets pending`.
 
-**Vérification STEP build (Blazor)** : pour chaque `Components/Foo.razor`
-généré, grep classes consommées (`class="\.\.\."`) et vérifier présence
-dans `Components/Foo.razor.css` adjacent (hors tokens `:root` qui vivent
-dans `wwwroot/css/theme.css`). Écart → créer/compléter le `.razor.css`
-adjacent avant déclarer l'US livrée.
+**Vérification STEP build (Blazor)** : pour chaque `Components/Foo.razor`,
+classes consommées présentes dans `Components/Foo.razor.css` adjacent (hors
+tokens `:root` de `wwwroot/css/theme.css`) ; écart → compléter avant de
+déclarer l'US livrée (procédure : `@.sdd/docs/agents/dev-frontend-reference.md §2.5`).
 
 ### 6.2 Sections additionnelles du plan frontend
 
@@ -433,8 +388,7 @@ Exécuter `Build` du stack frontend (§2.2).
 **Limite** : `BuildLoopMaxIter` dans `## Project Config` (défaut `3`, range
 1-10 ; cf. `agents/dev-backend.md STEP 8`). Même paramètre BE/FE.
 
-**Circuit-breaker coût** : symétrique avec dev-backend
-STEP 8. Sur dépassement `BuildLoopMaxCostUsd * 0.5`, downgrade Opus → Sonnet
+**Circuit-breaker coût** (symétrique dev-backend STEP 8) : sur dépassement `BuildLoopMaxCostUsd * 0.5`, downgrade Opus → Sonnet
 pour la dernière itération via sentinel
 `workspace/.sys/.state/dev-build-downgrade-{n}-{m}.flag`, lu par
 l'orchestrateur (`/dev-run` STEP 6.c.bis) qui re-spawn `dev-frontend`
@@ -453,9 +407,9 @@ FIX: revoir l'US workspace/us/{n}-{m}-*.md ou les stacks frontend/ui actifs ;
 
 ## STEP 10 + 11 — Fidelity check (script-driven, v6.0)
 
-**Workload déterministe externalisé** : tokens hex (3 modes : exact,
-tolérance ±X%, primitive DS) + libellés visibles + composants DS
-attendus, tout est testé par un script Python (~0 token LLM).
+**Workload déterministe externalisé** (tokens hex, libellés, composants DS —
+~0 token LLM). Détails des modes, override humain et tolérance : Read
+`@.sdd/docs/agents/dev-frontend-reference.md §4` **si** verdict WARN/FAIL à corriger.
 
 Invoquer :
 ```bash
@@ -480,15 +434,7 @@ Le rapport JSON est persisté sous
 `workspace/.sys/.validation/fidelity-{n}-{m}.json` (canonical
 location, jamais à la racine du repo). Stdout reçoit le verdict humain.
 
-**Override humain** dans le HTML : commentaire
-`<!-- ui-fidelity-override: hex-{hex} {raison} -->` skip silencieusement
-le hex (déjà géré par le script).
-
-**Configurable** : `HexToleranceMaxPct` dans `## Project Config` de
-`workspace/stack/stack.md` (default 5, range 0-20, 0 = strict exact).
-
-**Limite** : check purement textuel. La disposition pixel-exacte reste
-de la responsabilité humaine.
+`HexToleranceMaxPct` (`## Project Config`, défaut 5, range 0-20).
 
 ---
 
@@ -531,10 +477,6 @@ Patterns partagés avec `dev-backend` (context budget HARD-GATE, LibName
 lock, anti-derive bullets, QA ownership interdits, stack-completeness,
 BREAKING CHANGES cleanup, reads on-demand cas-limite) :
 **`@.sdd/rules/build-and-loop.md`** — source de vérité unique.
-
-Sync vérifiée 2026-06-11 : l'édition `build-and-loop.md` du jour (audit MA-2 —
-renommage modèle Opus 4.7 → 4.8 dans le dispatch From-Plan §7.7) est purement
-cosmétique ; la substance inlinée ici (§3 anti-derive, §6 BREAKING, §7 plan) est inchangée.
 
 Spécifique dev-frontend (résumé) :
 - `[STACK_LIBRARY_MISSING]` sur lib hors §2.4 du stack frontend OU

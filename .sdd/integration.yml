@@ -395,6 +395,22 @@ components:
     integration_test: .sdd/python/tests/test_enforce_max_parallel.py
     observability: "workspace/.sys/.state/inflight.json + bypass.log"
 
+  - id: pre-compact-snapshot
+    module: .sdd/python/sdd_hooks/pre_compact.py
+    symbol: pre_compact
+    status: integrated
+    owner: sdd_hooks
+    callers:
+      - .claude/settings.json
+      - .sdd/python/sdd_hooks/session_start.py
+    trigger: >-
+      PreCompact matcher=manual|auto (écrit l'instantané) ; SessionStart
+      source=compact (session_start le réinjecte après la bannière statique,
+      s'il a moins de 24 h) — câblé 2026-12-11
+    output: "workspace/.sys/.context/resume-snapshot.md (≤ 4 Ko, runs running ≤ 3)"
+    integration_test: .sdd/python/tests/test_pre_compact.py
+    observability: "le fichier resume-snapshot.md (horodaté) + stderr du hook"
+
   - id: wave-barrier
     module: .sdd/python/sdd_reverse/wave_barrier.py
     symbol: wave_barrier
@@ -517,3 +533,28 @@ components:
       bout en bout. À trancher : mode interactif Claude Code (runner
       autoritaire par hook) vs mode CI (runner driver via ce composant).
     debt_ref: audit-2026-08-28 §08
+
+  - id: reverse-confinement-hook
+    module: .sdd/python/sdd_hooks/confine_reverse_agents.py
+    symbol: confine_reverse_agents
+    status: integrated
+    owner: sdd_hooks
+    callers:
+      - .claude/settings.json
+    trigger: "PreToolUse matcher=Edit|Write|MultiEdit|NotebookEdit et Bash|PowerShell, juste après confine_reviewers — câblé 2026-12-11"
+    output: "exit 2 [REVERSE_CONFINEMENT_VIOLATION] (agents reverse-* uniquement)"
+    integration_test: .sdd/python/tests/test_confine_reverse_agents.py
+    observability: "stderr du hook + workspace/.sys/.audit/reverse-confinement.jsonl"
+
+  - id: reverse-injection-scan
+    module: .sdd/python/sdd_reverse/injection_scan.py
+    symbol: run_project_scan
+    status: integrated
+    owner: sdd_reverse
+    callers:
+      - .sdd/python/sdd_reverse_scripts/reverse_inventory.py
+      - .sdd/python/sdd_reverse_scripts/db_context_build.py
+    trigger: "/sdd-reverse-inventory (reverse_inventory.py) et /sdd-db-context (db_context_build.py, phase 0.A) — câblé 2026-12-11"
+    output: "workspace/.sys/.validation/reverse-injection-scan-{P}.json|.md ([REVERSE_PROMPT_INJECTION_SUSPECTED], informational)"
+    integration_test: .sdd/python/tests/test_injection_scan.py
+    observability: "rapport .validation + WARN stderr du script appelant"

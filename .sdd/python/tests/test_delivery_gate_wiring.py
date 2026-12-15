@@ -30,7 +30,7 @@ from sdd_lib.paths import audit_dir_path, console_db_path
 from sdd_scripts import sdd_full_planner as P
 from tests._delivery_fake import install_fake_gate
 
-ALL_SDD_FULL = ("build", "tests", "coverage", "spec_compliance", "readiness")
+ALL_SDD_FULL = ("build", "tests", "coverage", "spec_compliance", "security", "readiness")
 
 STACK = """## Project Config
 AppName: App
@@ -118,7 +118,7 @@ def test_planner_refuses_done_when_declared_all_pass_without_evidence(repo, gate
 
 def test_planner_sdd_full_requires_tests_even_if_qa_declared_pass(repo, gate):
     _new_run(repo, phases=DECLARED_ALL_PASS)
-    gate.prove(1, "build", "spec_compliance", "readiness")
+    gate.prove(1, "build", "spec_compliance", "security", "readiness")
     a = _next(repo)
     assert a["phase_id"] == "verify-tests" and "--coverage" in a["args"]
     assert a["action"] != "done"
@@ -127,12 +127,14 @@ def test_planner_sdd_full_requires_tests_even_if_qa_declared_pass(repo, gate):
 def test_planner_plans_each_missing_proof_then_delivers(repo, gate):
     _new_run(repo, phases=DECLARED_ALL_PASS)
     order = []
-    for family in (("build",), ("tests", "coverage"), ("spec_compliance",), ("readiness",)):
+    for family in (("build",), ("tests", "coverage"), ("spec_compliance",), ("security",),
+                   ("readiness",)):
         a = _next(repo)
         assert a["action"] == "script", a
         order.append(a["phase_id"])
         gate.prove(1, *family)
-    assert order == ["verify-build", "verify-tests", "record-spec", "record-readiness"]
+    assert order == ["verify-build", "verify-tests", "record-spec", "record-security",
+                     "record-readiness"]
     a = _next(repo)
     assert a["phase_id"] == P.SPEC_BOOK_STEP  # post-gate best-effort
     P.record_step(repo, "run-1", P.SPEC_BOOK_STEP, "pass")
@@ -174,7 +176,7 @@ def test_no_validate_cannot_deliver(repo, gate):
     phases = dict(DECLARED_ALL_PASS)
     phases["readiness"] = ("skip", {"decision": "GO", "bypass": "--no-validate"})
     _new_run(repo, phases=phases)
-    gate.prove(1, "build", "tests", "coverage", "spec_compliance")
+    gate.prove(1, "build", "tests", "coverage", "spec_compliance", "security")
     a = _next(repo, no_validate=True)
     assert a["action"] == "stop" and a["error"] == "[DELIVERY_GATE_BLOCKED]"
     assert "--no-validate" in a["reason"]
@@ -182,7 +184,8 @@ def test_no_validate_cannot_deliver(repo, gate):
 
 def test_resume_replans_verify_despite_previous_pass(repo, gate):
     _new_run(repo, phases=DECLARED_ALL_PASS)
-    for step in ("verify-build", "verify-tests", "record-spec", "record-readiness"):
+    for step in ("verify-build", "verify-tests", "record-spec", "record-security",
+                 "record-readiness"):
         P.record_step(repo, "run-1", step, "pass")  # statuts antérieurs déclarés
     a = _next(repo, resume=True)
     assert a["phase_id"] == "verify-build" and a["action"] == "script"
@@ -444,6 +447,26 @@ def test_sdd_review_partial_evidence_still_red(repo, gate, monkeypatch, capsys):
     gate.prove(1, "build")  # spec_compliance manquante
     rc, out = _review(repo, monkeypatch, capsys)
     assert out["verdict"] == "red" and rc == 1
+
+
+def test_sdd_review_without_security_proof_is_red(repo, gate, monkeypatch, capsys):
+    gate.prove(1, "build", "tests", "coverage", "spec_compliance", "readiness")
+    rc, out = _review(repo, monkeypatch, capsys)
+    assert out["verdict"] == "red" and rc == 1
+    assert out["delivery_gate"]["missing"] == ["security"]
+
+
+def test_planner_requests_record_security_before_delivery(repo, gate):
+    _new_run(repo, phases=DECLARED_ALL_PASS)
+    gate.prove(1, "build", "tests", "coverage", "spec_compliance", "readiness")
+    a = _next(repo)
+    assert a["action"] == "script" and a["phase_id"] == "record-security"
+    assert a["script"].endswith("delivery_gate.py") and a["args"][0] == "record-security"
+    assert "workspace/.sys/.validation/1-security-scan.json" in a["args"]
+    gate.fail(1, "security")
+    a = _next(repo)
+    assert a["action"] == "stop" and a["error"] == "[DELIVERY_GATE_BLOCKED]"
+    assert a["phase_id"] == "record-security"
 
 
 def test_sdd_review_green_with_evidence(repo, gate, monkeypatch, capsys):

@@ -3,7 +3,7 @@
 > Règle : **aucune livraison sans preuve d'exécution réelle**. Une preuve
 > n'existe que dans `console.db delivery_evidence` (signée HMAC, clé locale hors
 > dépôt), écrite **uniquement** par `verify_build.py`, `verify_tests.py`,
-> `delivery_gate.py record-spec` / `record-readiness`. La décision vient
+> `delivery_gate.py record-spec` / `record-security` / `record-readiness`. La décision vient
 > **uniquement** de `sdd_lib.delivery_gate.authorize_delivery` ; les statuts et
 > payloads `run_phases` (`pass`, `warn`, `buildVerified`, `executed`,
 > `coverage`…) ne peuvent jamais autoriser — au plus refuser plus tôt.
@@ -14,12 +14,53 @@
 
 | Workflow | Preuves requises (`WORKFLOW_REQUIREMENTS`) | Points de sortie gardés (code) | Points de sortie gardés (prompt) |
 |---|---|---|---|
-| `/sdd-full` | readiness, build, tests, coverage, spec_compliance | `sdd_full_planner.compute_next_action` (étapes `verify-build` après dev_run, `verify-tests` après qa, `record-spec` après spec post-dev, `record-readiness` + gate final avant spec-book/`done`) ; `run_close.py` ; `sdd_state.py end-run` ; `sdd_state.py set-phase sdd_review` (clôture finale) | `sdd-full.md` STEP 2 (`authorize --workflow sdd-full` avant `[DONE]`) |
+| `/sdd-full` | readiness, build, tests, coverage, spec_compliance, security | `sdd_full_planner.compute_next_action` (étapes `verify-build` après dev_run, `verify-tests` après qa, `record-spec` puis `record-security` après spec post-dev, `record-readiness` + gate final avant spec-book/`done`) ; `run_close.py` ; `sdd_state.py end-run` ; `sdd_state.py set-phase sdd_review` (clôture finale) | `sdd-full.md` STEP 2 (`authorize --workflow sdd-full` avant `[DONE]`) |
 | `/sdd-poc` | build (**pas de QA imposée**) | run **ouvert par le code** : `feat_to_pseudo_us.py --open-run` (commande `/sdd-poc`, même ouverture que `sdd_state.py new-run`) ; clôture `run_close.py` / `sdd_state.py end-run` (`completed` sans preuve build → `failed`, exit 2) | `sdd-poc.md` STEP 4 (`--open-run`) + STEP 7.5 (`verify_build.py` puis `run_close.py --status completed`) |
 | `/dev-run` | readiness, build | `dev_run_args.py --end pass\|warn` (refus → `dev_run=fail`, run `/dev-run` clos `failed`, exit 2) ; clôtures de run | `dev-run.md` STEP 7 |
 | `/qa-generate` | build, tests, coverage | clôtures de run `/qa-generate` | `qa-generate.md` STEP 7 |
-| `/sdd-review` | build, tests, spec_compliance | verdict final de `sdd_review.py` (GREEN/YELLOW → `authorize_delivery(workflow="sdd-review")` via `delivery_wiring` ; refus ou module absent → verdict final `red`, exit 1, `quality_verdict` garde l'audit, persisté RED) ; clôtures de run `/sdd-review` | `sdd-review.md` STEP 2.9 (`record-spec` avant le verdict) + STEP 3.9 |
+| `/sdd-review` | build, tests, spec_compliance, security | verdict final de `sdd_review.py` (GREEN/YELLOW → `authorize_delivery(workflow="sdd-review")` via `delivery_wiring` ; refus ou module absent → verdict final `red`, exit 1, `quality_verdict` garde l'audit, persisté RED) ; clôtures de run `/sdd-review` | `sdd-review.md` STEP 2.9 (`record-spec` + `record-security` avant le verdict) + STEP 3.9 |
 | `/sdd-deploy` | build | clôtures de run `/sdd-deploy` (commande à venir) | — |
+
+Preuve `security` (`delivery_gate.py record-security`, 2026-12-11) : lit
+`workspace/.sys/.validation/{n}-security-scan.json` (format
+`agents/security-reviewer.md §7-§8`). Passée ssi FEAT identique,
+`SecurityMode` ni `off` ni `manual` (« /sdd-full exige la revue sécurité —
+mettre SecurityMode: full ou utiliser /sdd-poc »), verdict GREEN/YELLOW,
+`blocking_findings` = 0 (findings ≥ `SecurityFailOn`, défaut `critical`, +
+toute classe hard-blocking §7.3 quelle que soit sa sévérité),
+`unproven_findings` = 0 et `scan.files_scanned` > 0 si `workspace/src` a des
+fichiers. **Preuve déterministe** : chaque finding critical/serious/hard-blocking
+doit citer un `file` existant sous `workspace/src` (`..`, absolu hors arbre et
+lien sortant refusés) dont le contenu contient le `snippet` (espaces
+normalisés) — sinon le rapport est invalide (fail-closed, relancer le
+reviewer). Liée au `tree_hash` des sources comme `spec_compliance`. Refus :
+`[SECURITY_RED]` / `[SECURITY_FINDING_UNPROVEN]`. `/sdd-poc`, `/dev-run`,
+`/qa-generate` n'exigent pas cette preuve.
+
+**Contre-vérification adversariale** (phase 2, 2026-12-11 — recours tracé
+contre un faux positif d'un seul LLM). Ordre : `security-reviewer` (Stage B)
+→ `adversarial-reviewer` mode `security-verify` (Stage C,
+`rules/auditor-orchestration.md §4.2.bis`, si sécurité ≠ GREEN et
+`delivery_gate.py security-blockers` > 0) → `record-security`. Le rapport
+`{n}-adversarial.json` n'est lu que si son `security_report_sha256` = sha256
+du rapport sécurité lu (sinon, ou JSON invalide : **aucune** réfutation,
+raison dans `details.adversarial`). Un finding bloquant VISIBLE sort du compte
+ssi une entrée `security_verifications[]` de même classe + fichier + snippet
+normalisés a `refuted: true`, `confidence` ≥ **0.8**, `argument` non vide et
+une `proof` (`file`, `snippet`) ancrée sous `workspace/src` (même contrôle que
+les findings) — et que sa classe n'est pas `[SEC_SECRET_HARDCODED]` ni
+`[SEC_SQL_INJECTION]` (jamais réfutables : le littéral est la faille ; le flux
+SQL n'est pas vérifiable par snippet, le correctif est moins cher que le
+débat). Vérifications contradictoires, findings non prouvés et findings
+cachés (`count` > items visibles) restent bloquants. **Verdict effectif** :
+rapport RED + ≥ 1 réfutation appliquée + 0 bloquant restant → `YELLOW`
+(`details.verdict_reported` garde `RED`, `details.verdict_note`), jamais
+`GREEN`. Trace : `details.refuted_findings` / `refutations_rejected` +
+`delivery-gate.jsonl` (`security_finding_refuted`,
+`security_counter_verification_ignored`) — classe informative
+`[SECURITY_FINDING_REFUTED]`. Faux négatifs : un `security_missed[]` prouvé
+(snippet présent) de sévérité ≥ `SecurityFailOn` ou de classe hard-blocking
+**s'ajoute** au compte bloquant (`details.missed_findings`).
 
 Règle prompt commune : **aucun `[DONE]` / `[DONE/WARN]` si
 `delivery_gate.py authorize` sort ≠ 0** (ou `run_close.py` / `--end` sort 2) →
@@ -50,7 +91,7 @@ Une décision `validated` / `skipped` (y compris `afterCode`) ne fait que
 débloquer l'étape suivante du planner ; elle ne clôt aucun run, n'écrit aucune
 preuve et ne consulte pas `authorize_delivery`. Après `afterCode`, le planner
 exige toujours `verify-build` (puis `verify-tests`, `record-spec`,
-`record-readiness`) : une validation humaine **s'ajoute** aux preuves, ne les
+`record-security`, `record-readiness`) : une validation humaine **s'ajoute** aux preuves, ne les
 remplace jamais. Aucun code ajouté côté `gate_decide.py` (rien à garder) ;
 non-régression : `test_gate_decide_after_code_*` dans
 `tests/test_delivery_gate_wiring.py`.
@@ -72,9 +113,10 @@ aucun paramètre ni variable de contournement ; les variables `SDD_ALLOW_*` /
 | `--no-validate` (`/sdd-full`) | saute `/feat-validate` | **ne peut pas livrer** (readiness requise) → STOP `[DELIVERY_GATE_BLOCKED]` |
 | `--no-plan-on-warn`, `SDD_ALLOW_FORCE` (anti-cumul) | sautent plan-review / autorisent le cumul | aucun |
 | `--resume` / relance | reprend après les phases passées | verify-* replanifiés si preuve absente/périmée |
-| WARN (readiness, QA, review, API gate), `QaFailOnSddFull=false`, `ReviewFailOnSddFull=false` | RED → `warn`, pipeline continue | aucun : preuves tests/spec toujours exigées |
+| WARN (readiness, QA, review, API gate), `QaFailOnSddFull=false`, `ReviewFailOnSddFull=false` | RED → `warn`, pipeline continue | aucun : preuves tests/spec/security toujours exigées |
 | `QAMode: off\|manual`, `ReviewMode: off\|manual` | phase `skip` | `/sdd-full` : `verify-tests` toujours planifié (bloque sans tests réels) |
-| `SpecComplianceRequiredForFeatValidate=false`, `AuditorBatchMode: legacy-parallel`, `SDD_BYPASS_TWO_STAGE`, `--legacy-auditor-parallel`, `/sdd-review --no-spec-gate` | ordre/parallélisme auditeurs | `record-spec` toujours requis (`/sdd-full`, `/sdd-review`) |
+| `SpecComplianceRequiredForFeatValidate=false`, `AuditorBatchMode: legacy-parallel`, `SDD_BYPASS_TWO_STAGE`, `--legacy-auditor-parallel`, `/sdd-review --no-spec-gate` | ordre/parallélisme auditeurs | `record-spec` et `record-security` toujours requis (`/sdd-full`, `/sdd-review`) |
+| `SecurityMode: off\|manual`, `SecurityScanEnabled: false`, `LeanReviewersPreset` | security-reviewer non lancé | `/sdd-full`, `/sdd-review` : **ne peuvent pas livrer** (preuve `security` absente ou mode refusé) → `/sdd-poc` ou `SecurityMode: full` |
 | `SDD_ALLOW_ACCEPTANCE_BYPASS` | acceptance gate post-qa | preuves build/tests toujours requises |
 | `SDD_ALLOW_PHASE_SKIP` | ordre des phases | ne lève pas `[DELIVERY_EVIDENCE_MISSING]` ni la sortie |
 | `--unsequenced`, `SDD_DISABLE_TDD` | séquencement / test-first | aucun |

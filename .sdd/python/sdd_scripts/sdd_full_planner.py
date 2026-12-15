@@ -122,7 +122,8 @@ PROGRESS_PCT: dict[str, int] = {
     "us_generate": 8, "readiness": 12, "plan": 15, "dev_run": 22,
     "doc_refresh": 78, "qa": 78, "feat_validate_postdev": 88,
     "sdd_review": 91, SPEC_BOOK_STEP: 99, "done": 100,
-    "verify-build": 58, "verify-tests": 86, "record-spec": 90, "record-readiness": 95,
+    "verify-build": 58, "verify-tests": 86, "record-spec": 90, "record-security": 90,
+    "record-readiness": 95,
 }
 
 #: Gate de livraison (2026-11-07, SSoT `.sdd/docs/delivery-gates.md`) : workflow
@@ -132,7 +133,7 @@ PROGRESS_PCT: dict[str, int] = {
 DELIVERY_WORKFLOW = "sdd-full"
 DELIVERY_STEP_BY_FAMILY: dict[str, str] = {
     "build": "verify-build", "tests": "verify-tests", "coverage": "verify-tests",
-    "spec": "record-spec", "readiness": "record-readiness",
+    "spec": "record-spec", "security": "record-security", "readiness": "record-readiness",
 }
 
 FLYWAY_RE = re.compile(r"flyway", re.IGNORECASE)
@@ -1137,6 +1138,10 @@ def _delivery_command(family: str, feat_n: int, run_id: str | None) -> tuple[str
         return (".sdd/python/sdd_scripts/delivery_gate.py",
                 ["record-spec", "--feat-number", str(feat_n), "--report",
                  f"workspace/.sys/.validation/{feat_n}-spec-compliance.json", *rid])
+    if family == "security":
+        return (".sdd/python/sdd_scripts/delivery_gate.py",
+                ["record-security", "--feat-number", str(feat_n), "--report",
+                 f"workspace/.sys/.validation/{feat_n}-security-scan.json", *rid])
     return (".sdd/python/sdd_scripts/delivery_gate.py",
             ["record-readiness", "--feat-number", str(feat_n), *rid])
 
@@ -1479,6 +1484,10 @@ def compute_next_action(root: Path, feat_n: int, flags: dict[str, Any], *,
                 "RED → record --verdict RED (STOP)",
                 f"§4 Stage B : un seul message multi-Agent (code-reviewer, security-reviewer, "
                 f"arch-reviewer si full), prompts « FEAT {feat_n} » — MaxParallel borné par hook",
+                f"§4.2.bis Stage C : security ≠ GREEN et `delivery_gate.py security-blockers "
+                f"--feat-number {feat_n}` blocking_total > 0 → Agent adversarial-reviewer "
+                f"« Contre-vérification sécurité FEAT {feat_n} — mode security-verify » puis "
+                f"`delivery_gate.py record-security` (verdict sécurité retenu)",
             ],
             env={"SDD_RUN_ID": rid} if rid else {},
             record_hint=_hint(feat_n, "auditor_batch", "", verdict=True),
@@ -1505,9 +1514,10 @@ def compute_next_action(root: Path, feat_n: int, flags: dict[str, Any], *,
                 progress_pct=PROGRESS_PCT["feat_validate_postdev"],
             ))
 
-    # 7.bis preuve spec-compliance (delivery_gate.py record-spec) — aucun mode
-    # auditeur (legacy-parallel, SDD_BYPASS_TWO_STAGE, SpecCompliance…=false) ne la saute.
-    ev = delivery_evidence_action(ctx, delivery_decision(), ("spec",))
+    # 7.bis preuves spec-compliance + sécurité (delivery_gate.py record-spec /
+    # record-security, rapports Stage A / Stage B) — aucun mode auditeur
+    # (legacy-parallel, SDD_BYPASS_TWO_STAGE, SpecCompliance…=false) ne les saute.
+    ev = delivery_evidence_action(ctx, delivery_decision(), ("spec", "security"))
     if ev:
         return finish(ev)
 
@@ -1534,7 +1544,8 @@ def compute_next_action(root: Path, feat_n: int, flags: dict[str, Any], *,
     # plus dégrader success → partial, jamais autoriser.
     decision_d = delivery_decision()
     ev = delivery_evidence_action(ctx, decision_d,
-                                  ("build", "tests", "coverage", "spec", "readiness"))
+                                  ("build", "tests", "coverage", "spec", "security",
+                                   "readiness"))
     if ev:
         return finish(ev)
     if not decision_d.allowed:
@@ -2059,6 +2070,28 @@ def _run_record(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return FAIL_FAST
+    # Garde anti-falsification (2026-12-11, [STATE_FORGERY_BLOCKED]) : un
+    # readiness pass/warn/skip enregistré via cette CLI doit correspondre à la
+    # readiness ré-exécutée. Les --no-validate / --force légitimes passent par
+    # le recorder interne de compute_next_action, pas par ici.
+    if args.phase:
+        from sdd_lib.phase_guard import GUARDED_PHASE, check_cli_phase_write
+        guard_feat: int | None = args.feat
+        if target == GUARDED_PHASE:
+            # feat_n lu sur le run lui-même : un `--feat` GO combiné au
+            # `--run-id` d'une autre FEAT ne doit pas passer.
+            try:
+                from sdd_lib.console_db import connect, get_run
+                with connect(_db_path(root)) as conn:
+                    run_row = get_run(conn, run_id)
+                guard_feat = run_row["feat_n"] if run_row is not None else None
+            except Exception:  # noqa: BLE001 — fail-closed : feat inconnu → refus
+                guard_feat = None
+        refusal = check_cli_phase_write(feat_n=guard_feat, phase=target, status=status,
+                                        source="sdd_full_planner.py record", root=root)
+        if refusal is not None:
+            print(refusal, file=sys.stderr)
+            return FAIL_FAST
     if args.verdict:
         payload.setdefault("decision", args.verdict.upper())
         if status == "warn" and args.verdict.strip().lower() in ("red", "fail"):

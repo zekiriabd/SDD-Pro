@@ -38,8 +38,15 @@ Détection par tool :
     le code des heredocs d'interpréteur (`python - <<EOF open('.env') EOF`).
     Le corps d'un heredoc de DONNÉES (`cat > f <<EOF`) n'est pas analysé
     (découpage partagé `sdd_lib.shell_write_targets.split_segments`).
-    Heuristique : un `grep -r Password workspace/src` (répertoire entier)
-    n'est PAS détecté, pas plus qu'un chemin construit dynamiquement.
+    Dépliage (2026-12-11, `sdd_lib.shell_parse`, additif) : la même analyse
+    est appliquée à chaque sous-commande — `sh -c '…'`, `cmd /c …`,
+    `pwsh -Command …`, `-EncodedCommand <base64>` DÉCODÉ, `$(…)`, backticks,
+    `eval`, `iex`, `echo '…' | sh` — et à sa forme normalisée (`$'…'`
+    décodé, échappements `\\` `` ` `` `^` retirés).
+    Contournements connus (heuristique) : un `grep -r Password workspace/src`
+    (répertoire entier) n'est PAS détecté, pas plus qu'un chemin construit à
+    l'exécution (variable, concaténation, `$(echo … | base64 -d)`), un script
+    écrit sur disque puis exécuté, ou une imbrication au-delà de 4 niveaux.
 
 Classe : `[SECRET_ACCESS_FORBIDDEN]`. Bypass : `SDD_ALLOW_SECRET_ACCESS=1`
 dans l'environnement du process Claude Code (protégé par
@@ -288,6 +295,31 @@ def _candidate_paths(payload: dict) -> list[str]:
         cmd = ti.get("command")
         if isinstance(cmd, str):
             out.extend(_shell_candidate_paths(cmd))
+            out.extend(_nested_candidate_paths(cmd))
+    return out
+
+
+def _nested_candidate_paths(cmd: str) -> list[str]:
+    """Chemins candidats des sous-commandes dépliées par `sdd_lib.shell_parse`
+    (`sh -c '…'`, `cmd /c …`, `pwsh -EncodedCommand …` décodé, `$(…)`,
+    backticks, `eval`, `echo … | sh`…) et de leur forme normalisée.
+    ADDITIF : s'ajoute à l'analyse de la commande brute, ne la remplace pas."""
+    try:
+        from sdd_lib.shell_parse import expand_nested, normalize
+        subs = expand_nested(cmd)
+    except Exception:  # noqa: BLE001 — l'analyse brute reste acquise
+        return []
+    out: list[str] = []
+    seen = {cmd.strip()}
+    for sub in subs:
+        for text in (sub, normalize(sub)):
+            if text.strip() in seen:
+                continue
+            seen.add(text.strip())
+            try:
+                out.extend(_shell_candidate_paths(text))
+            except Exception:  # noqa: BLE001
+                continue
     return out
 
 

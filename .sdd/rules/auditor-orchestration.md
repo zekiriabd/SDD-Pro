@@ -31,7 +31,7 @@ paths:
 - §1 — Principe two-stage (Stage A spec-compliance gate, Stage B quality batch)
 - §2 — STEP 6.4.0 Lecture phase plan (commune A + B)
 - §3 — STEP 6.4.A Stage 1 : spec-compliance gate
-- §4 — STEP 6.4.B Stage 2 : quality batch parallèle (3 auditors max)
+- §4 — STEP 6.4.B Stage 2 : quality batch parallèle (3 auditors max) ; §4.2.bis Stage C contre-vérification sécurité
 - §5 — Verdict consolidé + state tracking
 - §6 — Anti-derive
 - §7 — Mode legacy-parallel (fallback v6.x)
@@ -59,6 +59,9 @@ Stage B (parallèle, 3 max) :
           ├─ code-reviewer
           ├─ security-reviewer
           └─ arch-reviewer (si ArchReviewMode=full)
+
+Stage C (si security ≠ 🟢, §4.2.bis) :
+          adversarial-reviewer (security-verify) → record-security
 ```
 
 ---
@@ -197,6 +200,27 @@ runtime) → `🔴 RED [AUDITOR_RUNTIME_ERROR]`. **Exception arch-reviewer** :
 > retire `--keep-json`, l'agent efface son verdict avant que ce STEP ne le
 > lise → faux `🔴 RED [AUDITOR_RUNTIME_ERROR]` systématique. La donnée reste
 > aussi dans `console.db` (`qa_code_review` / `qa_security`) pour `/sdd-review`.
+
+### 4.2.bis Stage C — contre-vérification sécurité (2026-12-11)
+
+Le verdict sécurité ne repose plus sur un seul LLM. Ordre imposé :
+`security-reviewer` (Stage B) → `adversarial-reviewer` (Stage C) →
+`record-security` — sinon un faux positif bloquerait la livraison sans recours.
+
+Si `security-scan` ≠ 🟢 ET `AdversarialReviewMode` ≠ `off` :
+
+```bash
+python .sdd/python/sdd_scripts/delivery_gate.py security-blockers --feat-number {n}
+# blocking_total > 0 → Stage C :
+Agent: adversarial-reviewer
+  prompt: "Contre-vérification sécurité FEAT {n} — mode security-verify (cf. agents/adversarial-reviewer.md STEP 3.5)."
+python .sdd/python/sdd_scripts/delivery_gate.py record-security --feat-number {n} --report workspace/.sys/.validation/{n}-security-scan.json --run-id "$SDD_RUN_ID"
+```
+
+Verdict sécurité retenu en §4.3 = celui de `record-security` (exit 0 → 🟡
+au pire, exit ≠ 0 → 🔴), qui n'applique que les réfutations **prouvées**
+(`docs/delivery-gates.md` §sécurité). Échec Stage C → verdict du rapport
+inchangé (fail-closed). Stage C n'écrit que `{n}-adversarial.json`.
 
 ### 4.3 Verdict consolidé (spec + batch)
 

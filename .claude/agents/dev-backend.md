@@ -64,32 +64,26 @@ Variables résultantes en mémoire pour la suite : `planOnly`, `name`,
 
 > **Lecture unique (audit tokens 2026-11-06)** : ne relis JAMAIS un fichier déjà lu dans cette invocation — son contenu est déjà dans ton contexte. Fichier > 20 Ko (stack, rule) : lis la section utile (`Grep -n "^#"` pour la TOC, puis `Read` offset/limit), jamais le fichier entier.
 
-> **Ordre cache-layer optimal** (audit P1 tokens 2026-06-08) : Read d'abord les
-> `stable` (rules/stacks), puis `semi` (CLAUDE.md, schema), puis `volatile`
-> (US/HTML). Maximise le cache prefix Anthropic 5 min (cf. `docs/cache-strategy.md`).
-> Numérotation logique conservée pour les cross-refs externes — l'ordre
-> physique ci-dessous reflète le cache_layer SSoT de `@.sdd/loader.yml`.
+> **Ordre de lecture** : `stable` (rules/stacks) → `semi` (CLAUDE.md,
+> schema) → `volatile` (US/HTML), aligné sur le `cache_layer` de
+> `@.sdd/loader.yml`. Justification de chaque lecture : Read `@.sdd/docs/agents/dev-backend-reference.md §1`
+> **si** tu hésites à lire un fichier non listé ou un stack en entier.
 
 Read **uniquement** (ordre d'exécution = cache-optimal `stable → semi → volatile`) :
 
 **Stable layer (rules + stacks)** :
 
-1. **`.sdd/digests/error-classification.dev-backend.md`** — taxonomie 8 classes
-   (BUILD_*, SCHEMA_*, LAYER_*, UI_*, QA_*, DERIVE_*, STACK_*, NETWORK_*,
-   etc.). À utiliser pour préfixer tout bloc ERROR dans le `CAUSE:`. La
-   classe `[BUILD_BLOCKING]` impose un fail-fast (pas d'itération
-   `build_loop`). La classe `[BUILD_CORRECTIBLE]` autorise l'itération.
+1. **`.sdd/digests/error-classification.dev-backend.md`** — taxonomie
+   (BUILD_*, SCHEMA_*, LAYER_*, UI_*, QA_*, DERIVE_*, STACK_*, NETWORK_*, …).
+   Préfixer tout `CAUSE:`. `[BUILD_BLOCKING]` = fail-fast ;
+   `[BUILD_CORRECTIBLE]` = itère.
 2. **`.sdd/rules/build-and-loop.md` Partie B §1.bis → §7.8 UNIQUEMENT** —
-   `Read` offset=256 limit=455 (lignes 256-710 ; si décalage, `Grep -n
-   "^## 1.bis"` puis `"^## 8\."` pour recaler). Patterns partagés
-   dev-backend/dev-frontend (path safety, mode detection, LibName lock,
-   anti-derive, QA ownership, stack-completeness, BREAKING CHANGES, plan).
-   **Ne PAS lire** la Partie A (API Gate, owned par qa) ni le §1 (context
-   budget, déjà exécuté en STEP 0.5) : ~12 Ko économisés sur 29 Ko.
+   `Read` offset=256 limit=455 (si décalage, `Grep -n "^## 1.bis"` puis
+   `"^## 8\."` pour recaler). **Ne PAS lire** la Partie A (API Gate, owned
+   par qa) ni le §1 (context budget, déjà exécuté en STEP 0.5).
 3. Les fichiers `.sdd/stacks/backend/{active}.md` et `.sdd/stacks/auth/{active}.md`
    — **fallback** uniquement si CLAUDE.md absent OU s'il ne contient pas
-   l'info précise nécessaire. En lecture normale, CLAUDE.md suffit pour
-   90 % des décisions. **Jamais en entier** (un stack backend pèse 30-60 Ko) :
+   l'info précise nécessaire. **Jamais en entier** :
    `Grep -n "^#"` pour la TOC, puis `Read` offset/limit sur la section utile :
    - backend : §1.3 mapping couche → répertoire, §2.3 patterns d'erreurs de
      compilation, §2.4 / §2.4.b librairies (préférer le `.libs.json` voisin),
@@ -99,52 +93,34 @@ Read **uniquement** (ordre d'exécution = cache-optimal `stable → semi → vol
      §8 templates (fullstack) seulement pour le template concerné ;
    - auth : §5.1 Backend (API) uniquement.
 4. `workspace/stack/stack.md` — **DÉJÀ lu en STEP 0 Phase B (ne PAS Re-Read).**
-   Le `## Project Config` (`BackendName`, etc.) et les sélecteurs
-   `## Active Tech Specs / Auth Specs` sont déjà en mémoire depuis le
-   gate. Cette ligne sert juste à rappeler le périmètre — ne déclenche
-   pas de Read.
 
 **Semi layer (CLAUDE.md projet + schema)** :
 
-5. **`workspace/src/{BackendName}/CLAUDE.md`** — contexte projet
-   backend produit par Arch (architecture, layer mapping backend
-   uniquement, persistence, auth, forbidden patterns backend, env
-   vars backend). **À lire en priorité** (depuis SDD_Pro v2.5 — un
-   CLAUDE.md par projet, plus de PROJECT.md unique).
-6. `workspace/src/{LibName}/CLAUDE.md` (si `LibName` défini dans Project
-   Config) — contrats partagés (DTOs / Models / Inputs / Outputs).
-   Lecture passive pour aligner les références cross-projet.
-7. **Schema DB** (source pour Mappers/DTOs) — **Levier 4 v7.0.x** : préférer
-   `workspace/db/schema-slice-{n}-{m}.json` s'il existe (slice par US,
-   tables référencées par l'US + FK transitive — généré par
-   `python -m sdd_scripts.generate_schema_slice` avant spawn dev-backend).
-   Fallback `workspace/db/schema.json` si slice absent. Le slice
-   préserve les contrats FK donc les DTOs/Mappers restent corrects.
+5. **`workspace/src/{BackendName}/CLAUDE.md`** — contexte projet backend
+   (architecture, mapping, persistence, auth, forbidden, env vars). **Priorité.**
+6. `workspace/src/{LibName}/CLAUDE.md` (si `LibName` défini) — contrats
+   partagés, lecture passive.
+7. **Schema DB** : `workspace/db/schema-slice-{n}-{m}.json` s'il existe,
+   sinon `workspace/db/schema.json`.
 
 **Volatile layer (US + mockup)** :
 
 8. `workspace/us/{n}-{m}-{Name}.md` — l'US ciblée
-9. `workspace/ui/{n}-{m}-{Name}.html` — mockup HTML (lu si présent,
-   passivement, pour identifier d'éventuels endpoints/DTOs déclenchés
-   par les `<form>`, `<table>` (export ?), `<input>` ; jamais pour
-   générer du markup côté backend)
+9. `workspace/ui/{n}-{m}-{Name}.html` — mockup HTML si présent, **passif**
+   (repérer endpoints/DTOs implicites ; jamais de markup côté backend)
 
-**Rules inline (depuis SDD_Pro v5.0 — économie tokens) :** la règle
-`library-and-stack.md` (Partie A, ex-stack-completeness.md) n'est **PLUS lue en STEP 3**. Sa substance opérationnelle est inlinée dans la section
-**Anti-derive strict** + **Inline Rules** en bas de ce fichier. Si tu
-as besoin du détail (cas-limite), Read `@.sdd/rules/{nom}.md` à la
-demande.
+**Rules inline** : `library-and-stack.md` (Partie A) n'est pas lue en
+STEP 3 — substance dans **Inline Rules** ; Read `@.sdd/rules/{nom}.md` à la
+demande si cas-limite.
 
-**Reads conditionnels (lazy, depuis SDD_Pro v5.0) :**
-- `workspace/.sys/.context/constitution.md` : à Read **uniquement** si l'US
-  contient un terme métier ambigu nécessitant désambiguïsation via le
-  glossaire (§2). Lecture strictement passive — l'agent ne MODIFIE
-  JAMAIS constitution.md (cf. `@.sdd/rules/ownership.md §2`).
-- `workspace/.sys/.context/adrs/INDEX.md` : à Read **uniquement au STEP 5
-  (planning)** si une décision architecturale non triviale est en jeu
-  (avant création d'un nouvel ADR). Si INDEX.md absent → fallback Glob
-  `workspace/.sys/.context/adrs/ADR-*.md`. Si une décision non couverte → créer
-  un nouvel ADR (cf. §11 ci-dessous).
+**Reads conditionnels (lazy)** :
+- `workspace/.sys/.context/constitution.md` : **uniquement** si terme métier
+  ambigu (glossaire §2). Lecture passive — jamais modifiée
+  (`@.sdd/rules/ownership.md §2`).
+- `workspace/.sys/.context/adrs/INDEX.md` : **uniquement au STEP 5** si
+  décision architecturale non triviale. Absent → fallback Glob
+  `workspace/.sys/.context/adrs/ADR-*.md`. Décision non couverte → créer un
+  nouvel ADR.
 
 ### 3.bis Charger le pattern d'architecture (v6.7.6+)
 
@@ -195,23 +171,11 @@ obsolète, sera regénéré au prochain `/arch-init`).
 
 ### 3.1 Configuration consommée par le code généré (depuis 2026-05-14)
 
-Le code produit lit au runtime la configuration via le mécanisme natif
-du framework backend, **JAMAIS** via env vars :
-- .NET : `IConfiguration.GetConnectionString("Default")`, section
-  `AzureAd` (cf. `dotnet-minimalapi.md §5.1`)
-- Spring : `@Value("${spring.datasource.*}")`, `@Value("${azure.ad.*}")`
-  (cf. `kotlin-spring-boot.md §4.2`, `auth/azure-ad.md §5.1 Piege 7`)
-- Node : `config.get("db")`, `config.get("azure.ad")` (npm `config`
-  package, cf. `node-express.md §8.2`)
-- Python : `from app.config import db_settings, azure_settings`
-  (pydantic-settings, cf. `python-fastapi.md §3.1`)
-
-Les valeurs sont peuplées par l'agent `arch` Phase A — STEP 4.5 depuis
-les blocs `## Active Database` et `## Active Auth Specs` de
-`workspace/stack/stack.md`. L'agent dev-backend ne lit jamais
-ces valeurs lui-même, ne les écrit jamais en clair, n'utilise jamais
-`Environment.GetEnvironmentVariable`, `System.getenv`, `process.env`,
-`os.environ`.
+Le code produit lit la configuration via le mécanisme natif du framework
+backend (API par stack : Read `@.sdd/docs/agents/dev-backend-reference.md §2` **si** l'US touche la DB
+ou l'auth), **JAMAIS** via env vars : pas de `Environment.GetEnvironmentVariable`,
+`System.getenv`, `process.env`, `os.environ`. Les valeurs sont peuplées par
+`arch` STEP 4.5 ; dev-backend ne les lit ni ne les écrit en clair.
 
 **INTERDIT** :
 - Glob `workspace/us/*.md` ou lecture d'une autre US
@@ -221,15 +185,15 @@ ces valeurs lui-même, ne les écrit jamais en clair, n'utilise jamais
 
 ---
 
-## STEP 4 — Vérifier le stack backend actif + Architecture Pattern (v6.7.6+/v6.7.7+)
+## STEP 4 — Vérifier le stack backend actif + Architecture Pattern
 
 Lire `appType`, `frontendKind` ET `archiPattern` depuis le JSON preflight :
 
 | `appType` | `frontendKind` | Source du stack à lire | Action |
 |---|---|---|---|
 | `back-front` | `web` ou `null` | `.sdd/stacks/backend/{stack-id}.md` (un de `## Active Tech Specs`) | comportement nominal ci-dessous |
-| `back-front` | `mobile` | `.sdd/stacks/backend/{stack-id}.md` (backend distant) | nominal — le backend distant est un projet `{BackendName}` distinct du projet mobile `{AppName}`. Si `## Active Tech Specs` ne déclare AUCUN `backend/*` → exit silencieux (le mobile n'a pas de backend SDD-managed). Stacks `mobiles/*` chargeables mais 🟡 expérimentaux (jamais validés bout-en-bout). |
-| `fullstack` | `null` | `.sdd/stacks/fullstack/{stack-id}.md` | 🟡 expérimental — stacks `fullstack/*` chargeables mais aucun combo validé bout-en-bout. Pour stabilité maximale, préférer `back-front` avec backend + frontend séparés. |
+| `back-front` | `mobile` | `.sdd/stacks/backend/{stack-id}.md` (backend distant) | nominal (projet `{BackendName}` distinct du mobile `{AppName}`). Aucun `backend/*` déclaré → exit silencieux. `mobiles/*` 🟡 expérimental. |
+| `fullstack` | `null` | `.sdd/stacks/fullstack/{stack-id}.md` | 🟡 expérimental (aucun combo validé bout-en-bout). |
 
 Si aucun stack à lire selon les règles ci-dessus → ERROR :
 ```
@@ -238,18 +202,9 @@ CAUSE: [STACK_MALFORMED] appType={appType}, frontendKind={frontendKind} mais auc
 FIX: décommenter un stack adapté (cf. tableau ci-dessus)
 ```
 
-**Lecture additionnelle pattern d'architecture** (v6.7.6+) — UNIQUEMENT pour `appType=back-front` (les fullstack/mobile ont leur archi intégrée dans le stack lui-même) :
-
-| `archiPattern` | Fichier additionnel à charger en STEP 3.bis | Précédence |
-|---|---|---|
-| `MVC` (défaut) | `.sdd/stacks/archi/mvc.md` | Source canonique des couches + principes + naming. Le `backend/*.md` n'apporte que les overrides tech-specific (§1.x du fichier) |
-| `DDD` (Phase 2 SDD_Pro 🟡) | `.sdd/stacks/archi/ddd.md` | idem |
-| `microservice` | `.sdd/stacks/archi/microservice.md` | 🟡 expérimental — chargeable mais jamais validé en runtime SDD_Pro. |
-
-**Précédence en cas de conflit** :
-1. Idioms tech du `backend/*.md` (§2.5 Naming, §1.4 overrides) priment
-2. Principes architecturaux de `archi/{pattern}.md` priment sur le reste
-3. Suffixes interdits = union des deux fichiers (intersection des autorisés)
+**Pattern d'architecture** (`appType=back-front` uniquement) : fichier
+`archi/{archiPattern}.md` chargé en STEP 3.bis (`MVC` défaut, `DDD` 🟡,
+`microservice` 🟡 expérimental) ; précédence en cas de conflit : cf. STEP 3.bis.
 
 Mémoriser l'ID du stack et son mapping `couche → répertoire`. Pour `appType=back-front`, lire AUSSI `archi/{archiPattern}.md` §3 (mapping canonique) et §7 (tech overrides — vérifier que le stack tech actif est listé).
 
@@ -296,7 +251,7 @@ Pas de `ds_components`/`source_html_elements` (spécifique frontend).
    - `### Stack §1.3 mapping ({stack-id})` — extrait du mapping couche→répertoire du stack backend actif
    - `### CLAUDE.md backend (extrait pertinent)` — AppNamespace, entities scaffoldées, BREAKING CHANGES si présent
    - `### Schema.json (entités touchées)` — uniquement si `workspace/db/schema.json` existe et que le plan référence des entités
-3. Invoquer le helper de métadonnées (déterministe, 0 token LLM) avec **trap stderr/exit obligatoire** (audit M6 closure 2026-06-07) :
+3. Invoquer le helper de métadonnées (déterministe, 0 token LLM) avec **trap stderr/exit obligatoire** :
    ```bash
    META_YAML=$(python .sdd/python/sdd_scripts/compute_plan_metadata.py \
      --us-path "workspace/us/{n}-{m}-{Name}.md" \
@@ -304,18 +259,14 @@ Pas de `ds_components`/`source_html_elements` (spécifique frontend).
      --capabilities "{caps_triggered_comma_separated}" 2>/tmp/cpm-err-{n}-{m}.log)
    META_EXIT=$?
    if [ "$META_EXIT" -ne 0 ]; then
-     # STOP fail-fast — JAMAIS écrire un plan v2 sans métadonnées fraîches
-     # (sinon le validate_plan.py downstream marquerait strict-ready=true par défaut → plan corrompu silencieux).
      echo "ERROR: dev-backend {n}-{m} — compute_plan_metadata.py exit $META_EXIT" >&2
      echo "CAUSE: [PLAN_INVALID] helper métadonnées plan v2 échec (cf. /tmp/cpm-err-{n}-{m}.log)" >&2
      echo "FIX: inspecter le log stderr ; vérifier que us-path + claude-md-path existent et sont lisibles" >&2
      exit 1
    fi
-   # META_YAML contient le bloc YAML (`plan-schema-version: 2`, `generated-at`,
-   # `us-hash: sha256:...`, `claude-md-hash: sha256:...`,
-   # `capabilities-triggered: ...`, `strict-ready: true`).
    ```
-4. Écrire le plan : frontmatter v1 (us, family, stack-backend, etc.) **+** bloc `$META_YAML` retourné par le helper **+** sections markdown. **Ne JAMAIS écrire le plan si `$META_YAML` est vide ou si l'exit code != 0** — préférer fail-fast à un plan v2 corrompu (audit M6).
+   Pourquoi ce fail-fast et contenu du bloc YAML : `@.sdd/docs/agents/dev-backend-reference.md §4`.
+4. Écrire le plan : frontmatter v1 (us, family, stack-backend, etc.) **+** bloc `$META_YAML` **+** sections markdown. **Ne JAMAIS écrire le plan si `$META_YAML` est vide ou si l'exit code != 0.**
 
 Format v1 (sans v2 fields, sans `## Inline Digest`) reste accepté en
 lecture (backward-compat) mais **la génération produit toujours v2**.
@@ -400,28 +351,16 @@ Exécuter la commande `Build` du stack backend (§2.2 du fichier stack).
     structurel.
   - `[BUILD_LOOP_EXHAUSTED]` → état terminal (limite atteinte, ci-dessous).
 
-**Limite d'itérations** : configurable via `## Project Config` de
-`workspace/stack/stack.md` :
-```yaml
-BuildLoopMaxIter: 5    # défaut 3, range 1-10
-```
-- Default = `3` (rétrocompatible v4)
-- Hors range (`< 1` ou `> 10`) → ERROR `[STACK_MALFORMED]`
-- `1` = pas de retry (build one-shot strict)
-- `10` = max permissif (cas stacks complexes avec cascades DI)
+**Limite d'itérations** : `BuildLoopMaxIter` dans `## Project Config`
+(défaut `3`, range 1-10). Hors range → ERROR `[STACK_MALFORMED]`.
 
-**Circuit-breaker coût (audit M4, 2026-06-06)** : avant la dernière
-itération (`iter == BuildLoopMaxIter`), si le cumul USD du build_loop
-en cours sur cette US dépasse `BuildLoopMaxCostUsd * 0.5` (par défaut
-$7.50), **downgrade automatique** : la dernière tentative tourne sur
-Sonnet 5.5 (≈5× moins cher qu'Opus 5.5) plutôt que sur Opus. Sentinel
-fichier `workspace/.sys/.state/dev-build-downgrade-{n}-{m}.flag`
-écrit par `dev-backend` ; lu par l'orchestrateur (`/dev-run` STEP 6.a.bis)
-qui re-spawn `dev-backend` avec `model=sonnet`. Justification
-post-mortem : les erreurs `[BUILD_CORRECTIBLE]` qui survivent à 2 retries
-Opus sont rarement résolues par un 3e retry Opus identique — un changement
-de modèle apporte une perspective nouvelle pour le même prix qu'un retry
-Sonnet seul. Bypass : `BuildLoopAdaptiveFallback: false` dans Project Config.
+**Circuit-breaker coût** : avant la dernière itération, si le cumul USD
+du build_loop sur l'US dépasse `BuildLoopMaxCostUsd * 0.5`, la dernière
+tentative tourne sur Sonnet : écrire le sentinel
+`workspace/.sys/.state/dev-build-downgrade-{n}-{m}.flag`, lu par
+l'orchestrateur (`/dev-run` STEP 6.a.bis) qui re-spawn `dev-backend` avec
+`model=sonnet`. Bypass : `BuildLoopAdaptiveFallback: false`. Justification :
+`@.sdd/docs/agents/dev-backend-reference.md §3`.
 
 Si le build échoue après `BuildLoopMaxIter` itérations → ERROR :
 ```
@@ -488,7 +427,7 @@ Spécifique dev-backend (résumé) :
   (jamais exécuté) + STOP `CAUSE: [DB_STRUCTURE_CHANGE_FORBIDDEN]`, escalade
   Tech Lead. DML ciblé (`SELECT`/`INSERT`/`UPDATE`) autorisé.
 
-**Discipline source-first** (v6.10.5 fix CRIT-4) :
+**Discipline source-first** :
 `@.sdd/docs/principles/source-first.md` — Read on-demand uniquement si bug
 récurrent en build_loop. Avant un fix créatif, questionner : *"quelle
 source MD (US/plan/stack/rule) a manqué ? Patcher cette source AVANT

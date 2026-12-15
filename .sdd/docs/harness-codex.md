@@ -46,7 +46,7 @@ Bilan quantitatif (`.codex/harness-impact.md`) : **native=2 · émulé=3 · repo
 
 ## 4. Comment activer (Tech Lead)
 
-Dans `workspace/stack/stack.md` (SSoT projet, versionné — pas de secret réel) :
+Dans `workspace/stack/stack.md` (SSoT projet, local et non versionné — placeholders `${VAR}` recommandés pour les secrets) :
 
 ```markdown
 ## Active Harness

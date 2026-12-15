@@ -11,11 +11,14 @@ Couverture cumulée :
   - workspace/.sys/.audit/force-bypass.log       (legacy bypass)
   - workspace/.sys/.audit/legacy-parallel.log    (legacy parallel)
   - workspace/.sys/.audit/env-bypass.jsonl       (block_env_bypass)
+  - workspace/.sys/.audit/state-forgery.jsonl    (block_state_forgery)
+  - workspace/.sys/.audit/phase-guard.jsonl      (sdd_lib.phase_guard)
   - workspace/.sys/.audit/glob-scope.jsonl       (glob-scope hook)
   - workspace/.sys/.audit/pre-write-lint.log     (pre-write linter)
   - workspace/.sys/.audit/untested-combo.log     (preflight stack combo)
   - workspace/.sys/.audit/arch-bootstrap-*.log   (arch bootstrap traces)
   - workspace/.sys/.audit/ownership-violations.log (audit_file_ownership)
+  - workspace/.sys/.audit/reverse-confinement.jsonl (confine_reverse_agents)
 
 Strategy : when a log file exceeds `MAX_BYTES` (default 1 MiB) OR
 `MAX_LINES` (default 5000) OR mtime older than `MAX_AGE_DAYS` (default 30),
@@ -54,10 +57,13 @@ AUDIT_LOG_PATTERNS = (
     "force-bypass.log",
     "legacy-parallel.log",
     "env-bypass.jsonl",
+    "state-forgery.jsonl",
+    "phase-guard.jsonl",
     "glob-scope.jsonl",
     "pre-write-lint.log",
     "untested-combo.log",
     "ownership-violations.log",
+    "reverse-confinement.jsonl",   # confine_reverse_agents (2026-12-11)
 )
 # Wildcard patterns (matched via glob)
 AUDIT_LOG_GLOB_PATTERNS = (

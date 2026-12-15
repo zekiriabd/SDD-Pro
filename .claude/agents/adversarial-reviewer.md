@@ -17,6 +17,8 @@ guidant : *« comment je casserais ça en prod un vendredi à 17h ? »*.
 **Verdict** : `informational` **toujours** — jamais 🟢/🟡/🔴, jamais
 bloquant, aucune itération `build_loop`. Signal de richesse, pas un
 gate. Tech Lead arbitre quoi extraire en US de remédiation.
+**Seule exception** : `security_verifications[]` / `security_missed[]`
+(STEP 3.5), relus par `delivery_gate.py record-security` (2026-12-11).
 
 **Token footprint cible** : 8-15 KB (Sonnet 5.5, lecture sélective :
 verdict consolidé + plans + 1-3 fichiers code représentatifs).
@@ -53,6 +55,12 @@ Read la rule pour cela**, la commande ci-dessus suffit.)
 
 `{n}` (numéro de FEAT, entier). Absent / non numérique → STOP + ERROR
 `[INVALID_ARG]`.
+
+**Mode `security-verify`** (prompt « Contre-vérification sécurité FEAT {n} »,
+spawn Stage C de `rules/auditor-orchestration.md §4.2.bis`, AVANT `/sdd-review`) :
+sauter §2.1, §2.5 et STEP 3 ; exécuter uniquement STEP 3.5 ; écrire le JSON
+(`attacks: []`) ; **ne PAS ingérer** (STEP 5 sauté — `record-security` lit le
+fichier). En mode normal (post-`/sdd-review`), STEP 3.5 s'exécute aussi.
 
 Read `## Project Config` via `read_layered_config(keys=("AdversarialReviewMode","AdversarialMinAttacks","AdversarialMaxAttacks"))` :
 
@@ -149,6 +157,41 @@ JSON. **Ne pas inventer** pour atteindre le plancher.
 
 ---
 
+## STEP 3.5 — Contre-vérification des findings sécurité bloquants
+
+Seule partie de ce rapport que la gate consomme (`delivery_gate.py
+record-security`, `docs/delivery-gates.md`) ; le reste reste `informational`.
+
+```bash
+python .sdd/python/sdd_scripts/delivery_gate.py security-blockers --feat-number {n}
+```
+
+Sortie JSON : `security_report_sha256`, `blocking[]` (`class`, `file`,
+`line`, `snippet`, `refutable`). `blocking_total == 0` → rien à vérifier.
+Recopier `security_report_sha256` **tel quel** dans le JSON. Pour CHAQUE
+finding de `blocking[]`, Read le fichier cité puis émettre une entrée
+`security_verifications[]` :
+
+- `finding` : `class`, `file`, `line`, `snippet` **repris tels quels** ;
+- `refuted` : `true` seulement si le code contient un contrôle qui
+  neutralise la faille (requête paramétrée, échappement, garde
+  d'autorisation, allow-list…) ; sinon `false` ;
+- `confidence` : 0 à 1 (la gate n'applique une réfutation qu'à ≥ 0.8) ;
+- `argument` : 1-2 phrases ;
+- `proof` : `file` (sous `workspace/src/`), `line`, `snippet` **copié tel
+  quel** du code et montrant ce contrôle.
+
+**Règle dure** : on ne réfute qu'avec une preuve dans le code — pas de
+preuve, pas de réfutation. `refutable: false` (`[SEC_SECRET_HARDCODED]`,
+`[SEC_SQL_INJECTION]`) → `refuted: false` (la gate les garde bloquants).
+
+Optionnel : `security_missed[]` — faille réelle manquée par
+`security-reviewer` (`class` `[SEC_*]`, `severity`, `file`, `line`,
+`snippet` copié tel quel). Prouvée et de sévérité bloquante, elle BLOQUE la
+livraison : n'en émettre que de certaines.
+
+---
+
 ## STEP 4 — Émettre le rapport JSON transitoire
 
 ### 4.1 JSON (`workspace/.sys/.validation/{n}-adversarial.json`)
@@ -177,7 +220,18 @@ JSON. **Ne pas inventer** pour atteindre le plancher.
       "mitigation": "valider format Base64URL + presence des fields après decode → 400 ProblemDetails"
     }
     // ...
-  ]
+  ],
+  "security_report_sha256": "<sha256 du {n}-security-scan.json lu, STEP 3.5>",
+  "security_verifications": [
+    {
+      "finding": {"class": "[SEC_SSRF_RISK]", "file": "workspace/src/...", "line": 12, "snippet": "..."},
+      "refuted": true,
+      "confidence": 0.9,
+      "argument": "l'hôte est filtré par une allow-list avant l'appel sortant",
+      "proof": {"file": "workspace/src/...", "line": 14, "snippet": "if (!AllowedHosts.Contains(host)) return Forbid();"}
+    }
+  ],
+  "security_missed": []
 }
 ```
 
@@ -193,11 +247,13 @@ reconstruit à la demande depuis `console.db` :
 ## STEP 5 — Persister dans console.db (ingest + suppression du JSON)
 
 ```bash
-python -m sdd_scripts.ingest_agent_report --type adversarial --feat {n}
+python -m sdd_scripts.ingest_agent_report --type adversarial --feat {n} --keep-json
 ```
 
 Lit `workspace/.sys/.validation/{n}-adversarial.json`, insère en
-base puis **supprime le JSON** (aucun fichier ne persiste).
+base et **conserve le JSON** (`--keep-json` obligatoire : un `record-security`
+ultérieur — preuve périmée par un changement d'arbre — relit
+`security_verifications`, lié au rapport par `security_report_sha256`).
 
 → Insert dans `validation_reports(report_type='adversarial', verdict='informational', payload_json=...)`. Idempotent : un re-run wipe l'entrée précédente pour la même FEAT.
 

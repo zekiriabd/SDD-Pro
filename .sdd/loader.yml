@@ -139,6 +139,10 @@ po:
     #   - us-granularity.md §1-§4 (5 anti-patterns détaillés)
     #   - .sdd/rules/ownership.md (procédure §3 inline en STEP 8.5)
     # v5.0 Économie : ~16-20k tokens/invocation
+    # Références lues À LA DEMANDE (hors `reads:` : absentes du contexte
+    # nominal ; condition de lecture écrite dans agents/po.md à chaque
+    # pointeur — allègement des prompts 2026-12-11) :
+    #   - .sdd/docs/agents/po-reference.md
   writes:
     - workspace/us/{n}-{m}-*.md         # 1 à 6 fichiers par FEAT (cible 1-3)
     - workspace/.sys/.context/constitution.md # v3 — append-only §3 (acteurs), §2 (glossaire)
@@ -222,6 +226,12 @@ arch:
     # v6.1 Read mandatory ajouté (depuis 2026-05-08) :
     #   - .sdd/rules/error-classification.md
     # v5.0 Économie : ~12-18k tokens/invocation
+    # Références lues À LA DEMANDE (hors `reads:` : absentes du contexte
+    # nominal ; condition de lecture écrite dans agents/arch.md à chaque
+    # pointeur — allègement des prompts 2026-12-11) :
+    #   - .sdd/docs/arch/phase-a-config-propagation.md
+    #   - .sdd/docs/arch/phase-b-db-scaffolding.md
+    #   - .sdd/docs/arch/phase-c-claude-md-generation.md
   writes:
     - workspace/src/{AppName}.sln
     - workspace/src/{AppName}/             # projet frontend vide
@@ -304,6 +314,10 @@ dev-backend:
     #   - workspace/.sys/.context/adrs/INDEX.md    # uniquement au STEP 5 avant création ADR
     #   - workspace/.sys/.context/adrs/*.md        # fallback si INDEX.md absent
     # v5.0 Économie : ~16-20k tokens/dispatch
+    # Références lues À LA DEMANDE (hors `reads:` : absentes du contexte
+    # nominal ; condition de lecture écrite dans agents/dev-backend.md à chaque
+    # pointeur — allègement des prompts 2026-12-11) :
+    #   - .sdd/docs/agents/dev-backend-reference.md
   writes:
     - workspace/src/{BackendName}/Services/
     - workspace/.sys/.context/adrs/ADR-{YYYYMMDDTHHmmss}-*.md # timestamp atomique
@@ -381,6 +395,10 @@ dev-frontend:
     #   - workspace/.sys/.context/adrs/INDEX.md    # uniquement au STEP 6 avant création ADR
     #   - workspace/.sys/.context/adrs/*.md        # fallback si INDEX.md absent
     # v5.0 Économie : ~16-20k tokens/dispatch
+    # Références lues À LA DEMANDE (hors `reads:` : absentes du contexte
+    # nominal ; condition de lecture écrite dans agents/dev-frontend.md à chaque
+    # pointeur — allègement des prompts 2026-12-11) :
+    #   - .sdd/docs/agents/dev-frontend-reference.md
   writes:
     - workspace/src/{AppName}/Pages/
     - workspace/.sys/.context/adrs/ADR-{YYYYMMDDTHHmmss}-*.md # timestamp atomique
@@ -494,6 +512,10 @@ qa:
     # v5.0 Reads conditionnels (lazy) :
     #   - workspace/.sys/.context/constitution.md  # uniquement si terme ambigu
     # v5.0 Économie : ~25-35k tokens/invocation
+    # Références lues À LA DEMANDE (hors `reads:` : absentes du contexte
+    # nominal ; condition de lecture écrite dans agents/qa.md à chaque
+    # pointeur — allègement des prompts 2026-12-11) :
+    #   - .sdd/docs/agents/qa-reference.md
   writes:
     - workspace/src/{BackendName}.Tests/**     # tests backend (xUnit/JUnit/pytest)
     - workspace/src/{AppName}.Tests/**         # tests Blazor (bUnit) si applicable

@@ -23,7 +23,8 @@ revenait à le désactiver. Désormais :
   * hook **bloquant** (défaut) : toute exception non gérée → message 3L
     `ERROR / CAUSE: [HOOK_CRASH] / FIX` sur stderr + **exit 2** (DENY).
   * hook **informatif** (liste explicite `INFORMATIONAL_HOOKS` : statusline,
-    bannière session, télémétrie, auto-router, sentinel po, smoke Stop) :
+    bannière session, instantané PreCompact, télémétrie, auto-router,
+    sentinel po, smoke Stop) :
     exception → WARN stderr + **exit 0** (ne jamais casser une session pour
     de la télémétrie).
   * `SystemExit` (le hook a décidé de son code) et `KeyboardInterrupt`
@@ -72,6 +73,7 @@ from pathlib import Path
 INFORMATIONAL_HOOKS: frozenset[str] = frozenset({
     "sdd_hooks.statusline",
     "sdd_hooks.session_start",
+    "sdd_hooks.pre_compact",
     "sdd_hooks.record_token_usage",
     "sdd_hooks.auto_invoke_complexity_router",
     "sdd_hooks.resolve_po_hash_sentinel",

@@ -33,6 +33,7 @@
 | 3.6.quart | Cumul de flags bypass | **defense-in-depth** | `sdd_scripts/preflight_force_cumul.py` (sentinelle `SDD_FORCE_CUMUL_OK`) | court-circuité si 1.bis OK | idem 1.bis |
 | 4.5 | QA (tests + coverage) | **primaire** | `/qa-generate` + `QaFailOnSddFull` | ✅ (`QAMode: tests+coverage` défaut depuis 2026-11-07 ; `manual`/`off` → skip, puis delivery gate bloque sans tests réels) | `QaFailOnSddFull: false` |
 | 4.7 | Spec-compliance post-dev | **primaire** (lecteur pur du rapport Stage A — cf. autorité unique `feat-validate.md §4.5.3`) | `/feat-validate --post-dev` | ✅ | `SpecComplianceRequiredForFeatValidate: false` |
+| 4.7.bis | Sécurité prouvée (verdict security-reviewer + findings graves ancrés dans `workspace/src`, réfutations adversariales prouvées — cf. auditor_batch.C) | **primaire** (gate de livraison, check `security`) | `sdd_scripts/delivery_gate.py` (`record-security`) | ✅ (`SecurityMode: full` requis) | aucun — `/sdd-poc` pour livrer sans revue sécurité |
 | 4.8 | Review qualité consolidé | **primaire** | `sdd_scripts/sdd_review.py` + `ReviewFailOnSddFull` | ✅ (`ReviewMode: full` défaut) | `ReviewFailOnSddFull: false` |
 | 4.9 | Drift inline rules | **observability** (jamais bloquant) | `sdd_scripts/validate_inline_rules.py` | ❌ | n/a |
 
@@ -44,6 +45,7 @@
 | 6.b | API Gate back→front | **primaire** | agent `qa` mode api-tests (`build-and-loop.md` Partie A) | ✅ (`GatedWorkflow: true` défaut) | `GatedWorkflow: false` (audit-log) |
 | auditor_batch.A | Spec-compliance (Stage A, two-stage, après qa) | **primaire — PRODUCTEUR du verdict spec** | agent `spec-compliance-reviewer` (`auditor-orchestration.md §3`) | ✅ | `--legacy-auditor-parallel` / `SpecComplianceFailOn` |
 | auditor_batch.B | Qualité (code/security/arch batch) | **primaire** | agents reviewers (`auditor-orchestration.md §4`, ownership `auditor-coordination.md`) | ✅ | `{Kind}FailOn` (hors hard-blocking) |
+| auditor_batch.C | Contre-vérification des findings sécurité bloquants (si sécurité ≠ GREEN) | **recours tracé** (alimente 4.7.bis) | agent `adversarial-reviewer` mode security-verify (`auditor-orchestration.md §4.2.bis`) → `delivery_gate.py record-security` (réfutation prouvée, confiance ≥ 0.8, sha256 lié, hors secret/SQLi) | ❌ (ne débloque que sur preuve ; `security_missed` prouvé bloque) | `AdversarialReviewMode: off` (aucune réfutation) |
 
 ## 4. Gates hooks automatiques (cross-commandes, Claude Code)
 
@@ -58,6 +60,7 @@
 | PreToolUse Skill | Combo stack hors SLA | **primaire** | `sdd_hooks/preflight_stack_combo.py` | `SDD_ALLOW_UNTESTED_COMBO=1` |
 | PreToolUse Edit/Write + Bash/PowerShell | TDD test-first | **observabilité** (off si `CoverageMin` < 100, warn si = 100 ; strict = opt-in `SDD_TDD_MODE` — ne bloque jamais le dev, verdict = gate QA) | `sdd_hooks/enforce_tdd.py` | `SDD_DISABLE_TDD=1` |
 | PreToolUse Edit/Write + Bash/PowerShell | Confinement reviewers read-only (écriture ⊂ `workspace/.sys/.validation/`, shell en liste blanche) | **primaire** (DENY, 5 reviewers) | `sdd_hooks/confine_reviewers.py` | aucun |
+| PreToolUse Edit/Write + Bash/PowerShell | Confinement agents reverse anti-injection (écriture ⊂ `writes:` de `loader.reverse.yml`, legacy en lecture seule, shell en liste blanche : pas de réseau/suppression/code inline/exécution du legacy) | **primaire** (DENY, 16 agents `reverse-*`) | `sdd_hooks/confine_reverse_agents.py` | aucun |
 | PreToolUse Bash | Set d'env bypass mid-session | **primaire** | `sdd_hooks/block_env_bypass.py` | aucun |
 | PostToolUse Edit/Write | Cohérence stack / contrat augment | **defense-in-depth** | `sdd_hooks/validate_stack_consistency.py`, `sdd_hooks/validate_augment_contract.py` | n/a |
 | SubagentStop qa | Acceptance Gate (test/lint/build/coverage/smoke/E2E) | **primaire** | `sdd_hooks/validate_acceptance_gate.py` + `sdd_scripts/validate_acceptance.py` | `SDD_ALLOW_ACCEPTANCE_BYPASS=1` |

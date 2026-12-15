@@ -73,22 +73,23 @@ def test_repo_root_gitignore_keeps_workspace_skeleton_versioned():
     git ne descend pas dans les répertoires exclus et les `.gitkeep` ne peuvent
     plus être ré-inclus. Elles doivent rester APRÈS les règles d'exclusion.
 
-    La 3e porte sur le FICHIER `stack.md`, jamais sur le répertoire (audit
-    2026-08-31) : `!workspace/stack/**` ré-incluait tout `workspace/stack/`,
-    donc un `.env` déposé là repartait sur origin au premier `git add -A`.
+    `stack.md` n'est PLUS ré-inclus (décision Tech Lead 2026-11-14, cf.
+    `.gitignore`) : il peut porter DB_PASSWORD / AUTH_JWT_SECRET en clair, il
+    reste donc local. Le test verrouille désormais l'ABSENCE de ré-inclusion
+    (ni le fichier, ni le répertoire `!workspace/stack/**` — audit 2026-08-31).
     """
     rules = _repo_gitignore_rules()
     negations = [
         "!workspace/**/",
         "!workspace/**/.gitkeep",
-        "!workspace/stack/stack.md",
     ]
     missing = [pattern for pattern in negations if pattern not in rules]
     assert not missing, f"ré-inclusions workspace absentes (ou commentées): {missing}"
-    assert "!workspace/stack/**" not in rules, (
-        "négation trop large : `!workspace/stack/**` ré-inclut le RÉPERTOIRE "
-        "entier — utiliser `!workspace/stack/stack.md`."
-    )
+    for leak in ("!workspace/stack/stack.md", "!workspace/stack/**"):
+        assert leak not in rules, (
+            f"`{leak}` ré-inclut stack.md, qui peut porter des secrets en clair — "
+            "il doit rester ignoré (décision 2026-11-14)."
+        )
     assert rules.index("workspace/**") < min(rules.index(n) for n in negations)
 
 
